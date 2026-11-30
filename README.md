@@ -32,7 +32,7 @@ This repository is being built in phases. The initial public brand experience, s
 2. Configure the database connection.
 3. Point the web server document root to `public/`.
 4. Ensure `storage/` is writable by the PHP process and is outside the public document root.
-5. Apply `database/schema.sql` to a new database, then apply migrations `002`, `003` and `004` in order.
+5. Apply `database/schema.sql` to a new database, then apply migrations `002`, `003`, `004` and `005` in order.
 6. Configure `APP_URL`, a PHP `mail()` transport and `MAIL_FROM_ADDRESS` for verification/reset emails.
 7. Point the web server to `public/` and visit over HTTPS (localhost is suitable only for development).
 
@@ -74,6 +74,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
 - [x] Manual personal income/expense records with currency-aware monthly summaries
 - [x] Manual investment portfolio buys/sells with oversell prevention and holdings tracking (no live prices or P/L claims)
+- [x] Savings goals with manually recorded progress entries and pause/resume (no money movement or automated savings)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
