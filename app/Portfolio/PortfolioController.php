@@ -111,12 +111,12 @@ final class PortfolioController
 
     private function show(int $userId,string $error='',array $old=[]): void
     {
-        $q=$this->db->prepare('SELECT a.id,a.asset_symbol,a.asset_name,a.quantity, p.base_currency FROM portfolio_assets a JOIN portfolios p ON p.id=a.portfolio_id WHERE p.user_id=? ORDER BY a.asset_symbol');
+        $q=$this->db->prepare('SELECT a.id,a.asset_symbol,a.asset_name,a.quantity FROM portfolio_assets a JOIN portfolios p ON p.id=a.portfolio_id WHERE p.user_id=? ORDER BY a.asset_symbol');
         $q->execute([$userId]);
         $assets=$q->fetchAll(PDO::FETCH_ASSOC);
         $rows='';
         foreach($assets as $asset) {
-            $rows.='<tr><td><strong>'.$this->e((string)$asset['asset_symbol']).'</strong></td><td>'.$this->e((string)$asset['asset_name']).'</td><td>'. $this->e(rtrim(rtrim(number_format((float)$asset['quantity'],12,'.',''),'0'),'.')).'</td><td>'.$this->e((string)$asset['base_currency']).'</td></tr>';
+            $rows.='<tr><td><strong>'.$this->e((string)$asset['asset_symbol']).'</strong></td><td>'.$this->e((string)$asset['asset_name']).'</td><td>'. $this->e(rtrim(rtrim(number_format((float)$asset['quantity'],12,'.',''),'0'),'.')).'</td></tr>';
         }
         if($rows==='') $rows='<tr><td colspan="4" class="finance-empty">No holdings yet. Record your first buy below.</td></tr>';
         $history=$this->db->prepare('SELECT a.asset_symbol,t.transaction_type,t.quantity,t.unit_price_minor,t.currency,t.occurred_at FROM portfolio_transactions t JOIN portfolio_assets a ON a.id=t.portfolio_asset_id JOIN portfolios p ON p.id=a.portfolio_id WHERE p.user_id=? ORDER BY t.occurred_at DESC,t.id DESC LIMIT 50');
@@ -128,7 +128,7 @@ final class PortfolioController
         if($historyRows==='') $historyRows='<tr><td colspan="5" class="finance-empty">Your buy and sell records will appear here.</td></tr>';
         $body='<div class="finance-header"><div><span class="section-kicker">VELTRON · INVESTMENT TRACKER</span><h1>Track what you own.</h1><p>Record asset purchases and sales; holdings update from your entries.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>'.
         ($error!==''?'<p class="finance-error">'.$this->e($error).'</p>':'').
-        '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">CURRENT HOLDINGS</span><h2>Your recorded assets</h2></div><span class="finance-count">'.count($assets).' assets</span></div><div class="workspace-table-wrap"><table><thead><tr><th>SYMBOL</th><th>ASSET</th><th>QUANTITY</th><th>PORTFOLIO CURRENCY</th></tr></thead><tbody>'.$rows.'</tbody></table></div></section>
+        '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">CURRENT HOLDINGS</span><h2>Your recorded assets</h2></div><span class="finance-count">'.count($assets).' assets</span></div><div class="workspace-table-wrap"><table><thead><tr><th>SYMBOL</th><th>ASSET</th><th>QUANTITY HELD</th></tr></thead><tbody>'.$rows.'</tbody></table></div></section>
         <section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">NEW TRANSACTION</span><h2>Record a buy or sell</h2></div></div>
         <form method="post" class="finance-form">'.Csrf::field().'
         <label>Asset symbol<input name="symbol" maxlength="32" placeholder="e.g. BTC, AAPL" value="'.$this->e((string)($old['symbol']??'')).'" required></label>
