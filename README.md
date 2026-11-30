@@ -11,7 +11,7 @@ This repository is being built in phases. The initial public brand experience, s
 ### Architecture principles
 
 - PHP 8.2+, object-oriented and shared-hosting-aware
-- MySQL/MariaDB for production; SQLite may be used for local development where supported
+- MySQL 8+/MariaDB 10.6+ for authenticated application workflows; SQLite is not yet supported by the auth controller
 - Server-side secrets only; never expose provider credentials to the browser
 - Prepared statements, CSRF protection, output escaping and secure sessions
 - Provider capabilities discovered from the authenticated Tudowebs catalogue and plan, never guessed
@@ -21,7 +21,7 @@ This repository is being built in phases. The initial public brand experience, s
 
 ## Requirements
 
-- PHP 8.2+ with PDO, PDO MySQL (or PDO SQLite for local development), cURL, OpenSSL, JSON and mbstring
+- PHP 8.2+ with PDO MySQL, cURL, OpenSSL, JSON and mbstring
 - MySQL 8+/MariaDB 10.6+ for production
 - Apache with mod_rewrite (or equivalent routing configuration)
 - HTTPS in production
@@ -32,8 +32,9 @@ This repository is being built in phases. The initial public brand experience, s
 2. Configure the database connection.
 3. Point the web server document root to `public/`.
 4. Ensure `storage/` is writable by the PHP process and is outside the public document root.
-5. Apply `database/schema.sql` to a new database, then apply SQL migrations in order.
-6. Visit the site over localhost.
+5. Apply `database/schema.sql` to a new database, then apply migrations `002`, `003` and `004` in order.
+6. Configure `APP_URL`, a PHP `mail()` transport and `MAIL_FROM_ADDRESS` for verification/reset emails.
+7. Point the web server to `public/` and visit over HTTPS (localhost is suitable only for development).
 
 The public-site milestone does not require Tudowebs credentials.
 
@@ -51,7 +52,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 
 - Serve only `public/`; never expose `.env`, source, logs, backups or database files.
 - Disable PHP error display in production and send errors to protected logs.
-- Configure HTTPS, secure cookies, backups, SMTP and a production database.
+- Configure HTTPS, secure cookies, backups and a production database. The current email adapter uses PHP native `mail()`; authenticated SMTP/API delivery remains a follow-up.
 - Set a strong `APP_KEY` and unique database credentials.
 - Add provider and payment credentials only after the corresponding account is provisioned.
 - Run automated tests and security review before enabling real-money operations.
@@ -65,13 +66,14 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Initial double-entry ledger and identity/finance/portfolio/savings/support schema
 - [x] TOTP generation/verification foundation, replay-counter migration and AES-256-GCM secret vault
 - [x] Globalgle capability and proposed-architecture mapping
-- [ ] Authentication implementation, verification and account security
+- [x] Initial registration, login, email verification, password reset, CSRF and database-backed rate limiting (see [AUTHENTICATION.md](docs/AUTHENTICATION.md))
+- [ ] TOTP/Telegram challenge enforcement, email-change confirmation, session management UI and end-to-end auth QA
 - [ ] Apply and test database migrations on supported MySQL/MariaDB versions
 - [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
 
-Run the focused 2FA helper checks with `php tests/TotpServiceTest.php` after cloning. These tests do not replace end-to-end authentication, database-concurrency or security testing.
+Run the focused TOTP helper checks with `php tests/TotpServiceTest.php` after cloning. The auth milestone has not yet had end-to-end browser, database-concurrency or security testing.
 
 See [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) for implementation gates and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deployment hardening.
