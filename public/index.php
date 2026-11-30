@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Keep the document root pointed at /public. Never place secrets or storage here.
  */
 require_once dirname(__DIR__) . '/app/Support/Env.php';
-\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
+\Veltron\Support\Env::load(dirname(__DIR__) . '/.env');
 
 $env = getenv('APP_ENV') ?: 'production';
 $debug = filter_var(getenv('APP_DEBUG') ?: 'false', FILTER_VALIDATE_BOOL);
@@ -35,10 +35,6 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 
-// Load server-side configuration before routing. The .env file must live above /public.
-require_once dirname(__DIR__) . '/app/Support/Env.php';
-\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
-
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
 
@@ -50,9 +46,9 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Auth/Mailer.php';
         require_once dirname(__DIR__) . '/app/Auth/AuthController.php';
-        $auth = new \Veltron\\Auth\\AuthController(
-            \Veltron\\Database\\Connection::fromEnvironment(),
-            new \Veltron\\Auth\\Mailer()
+        $auth = new \Veltron\Auth\AuthController(
+            \Veltron\Database\Connection::fromEnvironment(),
+            new \Veltron\Auth\Mailer()
         );
         if ($auth->handle($path, $_SERVER['REQUEST_METHOD'] ?? 'GET')) exit;
     } catch (Throwable $exception) {
