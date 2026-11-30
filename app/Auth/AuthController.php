@@ -38,6 +38,7 @@ final class AuthController
     private function register(string $method): bool
     {
         if ($method === 'POST') {
+            if ($this->rateLimited('register', (string)($_POST['email'] ?? ''), 5, 60)) { http_response_code(429); $this->page('Too many attempts','<div class="auth-card"><h1>Please wait.</h1><p>Too many account creation attempts. Try again later.</p></div>'); return true; }
             $email = strtolower(trim((string)($_POST['email'] ?? '')));
             $name = trim((string)($_POST['display_name'] ?? ''));
             $password = (string)($_POST['password'] ?? '');
@@ -78,6 +79,7 @@ final class AuthController
     private function login(string $method): bool
     {
         if ($method === 'POST') {
+            if ($this->rateLimited('login', (string)($_POST['email'] ?? ''), 5, 15)) { http_response_code(429); $this->page('Too many attempts','<div class="auth-card"><h1>Please wait.</h1><p>Too many sign-in attempts. Try again in 15 minutes.</p></div>'); return true; }
             $email = strtolower(trim((string)($_POST['email'] ?? '')));
             $password = (string)($_POST['password'] ?? '');
             $q = $this->db->prepare('SELECT id,email,password_hash,status FROM users WHERE email=? LIMIT 1');
@@ -124,6 +126,7 @@ final class AuthController
     private function forgot(string $method): bool
     {
         if ($method === 'POST') {
+            if ($this->rateLimited('password_reset', (string)($_POST['email'] ?? ''), 3, 30)) { http_response_code(429); $this->page('Please wait','<div class="auth-card"><h1>Please wait.</h1><p>Too many reset requests. Try again later.</p></div>'); return true; }
             $email=strtolower(trim((string)($_POST['email'] ?? '')));
             if (filter_var($email,FILTER_VALIDATE_EMAIL)) {
                 $q=$this->db->prepare("SELECT id FROM users WHERE email=? AND status='active' LIMIT 1"); $q->execute([$email]); $id=$q->fetchColumn();
@@ -159,6 +162,41 @@ final class AuthController
             $this->page('Password updated',$row ? '<div class="auth-card"><h1>Password updated.</h1><p>All previous sessions have been revoked. Sign in with your new password.</p><a class="button" href="/login">Sign in</a></div>' : '<div class="auth-card"><h1>Link expired.</h1><p>Request another reset link.</p></div>'); return true;
         }
         $this->page('Reset password',$this->resetForm($token,'')); return true;
+    }
+
+
+    /**
+     * Per-IP-and-identifier throttle. The stored subject is a digest, never a raw email/IP.
+     * The row lock makes concurrent attempts count consistently on InnoDB.
+     */
+    private function rateLimited(string $scope, string $identity, int $limit, int $windowMinutes): bool
+    {
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $subject = hash('sha256', strtolower(trim($identity)) . '|' . $ip);
+        $this->db->beginTransaction();
+        try {
+            $insert = $this->db->prepare('INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES (?,?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
+            $insert->execute([$scope,$subject]);
+            $q = $this->db->prepare('SELECT id,window_started_at,attempts,blocked_until FROM auth_rate_limits WHERE scope=? AND subject_hash=? FOR UPDATE');
+            $q->execute([$scope,$subject]); $row=$q->fetch();
+            $now = new \\DateTimeImmutable('now', new \\DateTimeZone('UTC'));
+            $started = new \\DateTimeImmutable((string)$row['window_started_at'], new \\DateTimeZone('UTC'));
+            $blocked = !empty($row['blocked_until']) ? new \\DateTimeImmutable((string)$row['blocked_until'], new \\DateTimeZone('UTC')) : null;
+            if ($blocked && $blocked > $now) { $this->db->commit(); return true; }
+            if (($now->getTimestamp() - $started->getTimestamp()) >= ($windowMinutes * 60)) {
+                $u=$this->db->prepare('UPDATE auth_rate_limits SET window_started_at=UTC_TIMESTAMP(),attempts=1,blocked_until=NULL WHERE id=?');
+                $u->execute([(int)$row['id']]); $this->db->commit(); return false;
+            }
+            $attempts=(int)$row['attempts']+1;
+            $blockedUntil=$attempts >= $limit ? $windowMinutes : null;
+            $u=$this->db->prepare('UPDATE auth_rate_limits SET attempts=?,blocked_until=' . ($blockedUntil === null ? 'NULL' : 'DATE_ADD(UTC_TIMESTAMP(), INTERVAL ' . (int)$blockedUntil . ' MINUTE)') . ' WHERE id=?');
+            $u->execute([$attempts,(int)$row['id']]);
+            $this->db->commit();
+            return $attempts > $limit;
+        } catch (\\Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     private function resetForm(string $token,string $error): string
