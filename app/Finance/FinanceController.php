@@ -120,7 +120,10 @@ final class FinanceController
         $currency = strtoupper((string)($old['currency'] ?? 'NGN'));
         $categories = self::CATEGORIES[$type] ?? self::CATEGORIES['expense'];
         $options = '';
-        foreach ($categories as $category) $options .= '<option value="'.htmlspecialchars($category, ENT_QUOTES, 'UTF-8').'">'.htmlspecialchars($category, ENT_QUOTES, 'UTF-8').'</option>';
+        foreach ($categories as $category) {
+            $selected = (string)($old['category'] ?? '') === $category ? ' selected' : '';
+            $options .= '<option value="'.htmlspecialchars($category, ENT_QUOTES, 'UTF-8').'"'.$selected.'>'.htmlspecialchars($category, ENT_QUOTES, 'UTF-8').'</option>';
+        }
         $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · PERSONAL FINANCE</span><h1>Know where it goes.</h1><p>Record your income and expenses in one private place.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>
         '.($error !== '' ? '<p class="finance-error">'.htmlspecialchars($error, ENT_QUOTES, 'UTF-8').'</p>' : '').'
         <section class="finance-summary">'.$cards.'</section>
