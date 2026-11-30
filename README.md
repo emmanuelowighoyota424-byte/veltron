@@ -69,7 +69,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Initial registration, login, email verification, password reset, CSRF and database-backed rate limiting (see [AUTHENTICATION.md](docs/AUTHENTICATION.md))
 - [ ] TOTP/Telegram challenge enforcement, email-change confirmation, session management UI and end-to-end auth QA
 - [ ] Apply and test database migrations on supported MySQL/MariaDB versions
-- [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
+- [x] Authenticated dashboard workspace with verified account state, order summary and recent orders (no fabricated wallet or market balances)\n- [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
