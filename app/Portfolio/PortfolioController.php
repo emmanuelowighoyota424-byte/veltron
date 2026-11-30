@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-namespace Veltron\\Portfolio;
+namespace Veltron\Portfolio;
 
 use PDO;
-use Veltron\\Security\\Csrf;
+use Veltron\Security\Csrf;
 
 final class PortfolioController
 {
@@ -75,7 +75,7 @@ final class PortfolioController
             $assetQ->execute([(int)$portfolioId,$symbol]);
             $asset=$assetQ->fetch(PDO::FETCH_ASSOC);
             if (!$asset) {
-                if ($type==='sell') throw new \\DomainException('You cannot sell an asset that is not in your portfolio.');
+                if ($type==='sell') throw new \DomainException('You cannot sell an asset that is not in your portfolio.');
                 $createAsset=$this->db->prepare('INSERT INTO portfolio_assets (portfolio_id,asset_symbol,asset_name,quantity) VALUES (?,?,?,0)');
                 $createAsset->execute([(int)$portfolioId,$symbol,$name]);
                 $assetId=(int)$this->db->lastInsertId();
@@ -88,7 +88,7 @@ final class PortfolioController
                     $rename->execute([$name,$assetId]);
                 }
             }
-            if ($type==='sell' && $this->decimalCompare($quantity,$current)>0) throw new \\DomainException('Sale quantity exceeds your recorded holdings ('.$current.').');
+            if ($type==='sell' && $this->decimalCompare($quantity,$current)>0) throw new \DomainException('Sale quantity exceeds your recorded holdings ('.$current.').');
             $tx=$this->db->prepare('INSERT INTO portfolio_transactions (portfolio_asset_id,transaction_type,quantity,unit_price_minor,currency,occurred_at,notes) VALUES (?,?,?,?,?,?,?)');
             $tx->execute([$assetId,$type,$quantity,$minor,$currency,$date.' 12:00:00',$notes!==''?$notes:null]);
             $operator=$type==='buy'?'+':'-';
@@ -96,11 +96,11 @@ final class PortfolioController
             $update->execute([$quantity,$assetId]);
             $this->db->commit();
             $this->redirect('/portfolio');
-        } catch (\\DomainException $e) {
+        } catch (\DomainException $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             $this->show($userId,$e->getMessage(),$_POST);
             return true;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             error_log('Veltron portfolio transaction failed: '.$e->getMessage());
             http_response_code(503);
@@ -165,7 +165,7 @@ final class PortfolioController
     }
     private function validDate(string $date): bool
     {
-        $d=\\DateTimeImmutable::createFromFormat('!Y-m-d',$date,new \\DateTimeZone('UTC'));
+        $d=\DateTimeImmutable::createFromFormat('!Y-m-d',$date,new \DateTimeZone('UTC'));
         return $d!==false && $d->format('Y-m-d')===$date && $date<=gmdate('Y-m-d');
     }
     private function e(string $v): string { return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
