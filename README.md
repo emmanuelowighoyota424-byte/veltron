@@ -63,6 +63,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Environment configuration example and security-oriented project conventions
 - [x] Tudowebs backend read-client foundation for catalog and plan (not yet verified against live account responses)
 - [x] Initial double-entry ledger and identity/finance/portfolio/savings/support schema
+- [x] TOTP generation/verification foundation, replay-counter migration and AES-256-GCM secret vault
 - [x] Globalgle capability and proposed-architecture mapping
 - [ ] Authentication implementation, verification and account security
 - [ ] Apply and test database migrations on supported MySQL/MariaDB versions
@@ -70,5 +71,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
+
+Run the focused 2FA helper checks with `php tests/TotpServiceTest.php` after cloning. These tests do not replace end-to-end authentication, database-concurrency or security testing.
 
 See [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) for implementation gates and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deployment hardening.
