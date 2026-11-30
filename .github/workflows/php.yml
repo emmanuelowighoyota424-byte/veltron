@@ -16,6 +16,6 @@ jobs:
           coverage: none
       - name: Syntax check all PHP files
         run: |
-          find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          find app public tests bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Run TOTP and secret vault tests
         run: php tests/TotpServiceTest.php
