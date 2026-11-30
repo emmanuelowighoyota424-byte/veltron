@@ -64,7 +64,7 @@ if ($path === '/savings') {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Savings/SavingsController.php';
-        $savings = new \\Veltron\\Savings\\SavingsController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $savings = new \Veltron\Savings\SavingsController(\Veltron\Database\Connection::fromEnvironment());
         $savings->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
     } catch (Throwable $exception) {
         error_log('Veltron savings module unavailable: ' . $exception->getMessage());
