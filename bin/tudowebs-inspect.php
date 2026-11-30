@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+use Veltron\Services\TudowebsClient;
+use Veltron\Support\Env;
+
 /**
  * Read-only Tudowebs contract inspection.
  * Prints response structure only; provider records and credentials are never printed.
@@ -13,9 +16,6 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__) . '/app/Support/Env.php';
 require_once dirname(__DIR__) . '/app/Services/TudowebsClient.php';
-
-use Veltron\Services\TudowebsClient;
-use Veltron\Support\Env;
 
 Env::load(dirname(__DIR__) . '/.env');
 
