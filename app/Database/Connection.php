@@ -28,7 +28,7 @@ final class Connection
         } else {
             throw new \RuntimeException('Unsupported database driver.');
         }
-        $pdo->exec("SET time_zone = '+00:00'");
+        if ($driver === 'mysql') { $pdo->exec("SET time_zone = '+00:00'"); }
         return $pdo;
     }
 }
