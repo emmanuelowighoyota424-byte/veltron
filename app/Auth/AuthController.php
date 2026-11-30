@@ -42,7 +42,7 @@ final class AuthController
             if ($name === '') $name = 'there';
             $orderRows = '';
             foreach ($recentOrders as $order) {
-                $amount = number_format(((int)$order['amount_minor']) / 100, 2);
+                $amount = $this->formatMinorAmount((int)$order['amount_minor'], (string)$order['currency']);
                 $orderRows .= '<tr><td>'.$this->e((string)$order['reference']).'</td><td><span class="workspace-status status-'. $this->e((string)$order['status']).'">'.$this->e(ucfirst((string)$order['status'])).'</span></td><td>'.$this->e((string)$order['currency']).' '.$amount.'</td><td>'.$this->e(date('M j, Y', strtotime((string)$order['created_at']))).'</td></tr>';
             }
             if ($orderRows === '') $orderRows = '<tr><td colspan="4" class="workspace-empty">Your orders will appear here when you place one.</td></tr>';
@@ -267,6 +267,14 @@ final class AuthController
         $_SESSION=[];
         if (ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'] ?? '',(bool)$p['secure'],(bool)$p['httponly']); }
         session_destroy();
+    }
+
+    private function formatMinorAmount(int $minor, string $currency): string
+    {
+        $zeroDecimal = ['BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'];
+        $threeDecimal = ['BHD','IQD','JOD','KWD','LYD','OMR','TND'];
+        $digits = in_array(strtoupper($currency), $zeroDecimal, true) ? 0 : (in_array(strtoupper($currency), $threeDecimal, true) ? 3 : 2);
+        return number_format($minor / (10 ** $digits), $digits);
     }
 
     private function workspacePage(string $title, string $body): void
