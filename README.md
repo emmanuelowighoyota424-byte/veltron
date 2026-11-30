@@ -73,6 +73,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Authenticated dashboard workspace with verified account state, order summary and recent orders (no fabricated wallet or market balances)
 - [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
 - [x] Manual personal income/expense records with currency-aware monthly summaries
+- [x] Manual investment portfolio buys/sells with oversell prevention and holdings tracking (no live prices or P/L claims)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
