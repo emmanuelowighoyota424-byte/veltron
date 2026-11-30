@@ -14,7 +14,7 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 
 ## Phases and acceptance criteria
 1. **Foundation & public site** — project structure, secure configuration, brand system, public pages, responsive layout, health checks.
-2. **Identity** — registration, login, verification, reset, email change, session management, role checks, TOTP/Telegram adapters and recovery codes.
+2. **Identity** — initial registration, login, email verification, password reset, CSRF, persisted sessions and rate limiting are implemented. Remaining: email change, TOTP/Telegram challenge enforcement, recovery-code workflows, admin bootstrap, full RBAC middleware and end-to-end testing.
 3. **Tudowebs discovery** — backend-only client; verify GET /catalog and GET /plan; normalize catalogue and plan; expose only entitled services.
 4. **Marketplace & orders** — implement only service operations found in authenticated endpoint explorer; price revalidation, idempotency, provider status reconciliation.
 5. **Wallet & payments** — double-entry ledger, deposit adapter, reconciliation and refunds; no live funds until a gateway and compliance are approved.
