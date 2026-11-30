@@ -1,47 +1,36 @@
-# Veltron Digital — phased build plan
+# Veltron Digital — phased delivery plan
 
-## Phase 1 — Foundation and public website
-- Establish brand system, responsive public pages and navigation.
-- Define environment configuration, deployment boundary and secure storage conventions.
-- Confirm PHP/runtime and hosting capabilities.
+## Product boundaries
+- **Native Veltron:** identity, profile, dashboard, internal ledger, savings goals, manually recorded portfolios, financial records, analytics and support.
+- **Tudowebs-powered:** only catalogue services and operations explicitly exposed by the authenticated API plan and current official documentation.
+- **Third-party:** payment collection, email delivery, Telegram delivery and market data; each requires a selected provider and credentials.
+- **Awaiting configuration:** any capability whose provider, permission, specification, legal review or secret is missing.
 
-## Phase 2 — Authentication and account foundation
-- User registration/login, email verification and password recovery.
-- Session/device management, RBAC, CSRF, rate limiting and audit events.
-- TOTP-based 2FA and recovery codes.
+## Globalgle reference alignment
+The supplied Globalgle PDF's Section 1 documents high-level product capabilities and public account-security workflows. Sections 2-4 explicitly describe a proposed reference architecture, not verified internal engineering. Veltron uses it as a design reference; see [GLOBALGLE_MAPPING.md](GLOBALGLE_MAPPING.md).
+- Frontend domains: marketing/onboarding; portfolio/finance; market data/charting; analytics/reporting; account/security controls.
+- Backend domains: API gateway/auth; 2FA/notifications; ledger/auto-savings; market-data ingestion; analytics/reporting; support/compliance.
+- Operational flows: authentication/second factor; authenticated state retrieval; market streaming; asynchronous savings/report automation with idempotency and audit logs.
 
-## Phase 3 — Tudowebs discovery
-- Implement a server-side HTTP client with timeouts, TLS verification and redacted logs.
-- Verify exact authentication header and response contracts against the official docs.
-- Fetch `GET /catalog` and `GET /plan`; persist sync snapshots and expose only plan-enabled services.
-- Obtain authenticated endpoint-explorer specs before adding service actions.
+## Phases and acceptance criteria
+1. **Foundation & public site** — project structure, secure configuration, brand system, public pages, responsive layout, health checks.
+2. **Identity** — registration, login, verification, reset, email change, session management, role checks, TOTP/Telegram adapters and recovery codes.
+3. **Tudowebs discovery** — backend-only client; verify GET /catalog and GET /plan; normalize catalogue and plan; expose only entitled services.
+4. **Marketplace & orders** — implement only service operations found in authenticated endpoint explorer; price revalidation, idempotency, provider status reconciliation.
+5. **Wallet & payments** — double-entry ledger, deposit adapter, reconciliation and refunds; no live funds until a gateway and compliance are approved.
+6. **Finance & portfolio** — income/expense records, manual assets and transactions, performance and exports.
+7. **Market data & savings** — licensed market-data adapter, watchlists, source-timestamped tick stream, savings goals and reminders; no custody claims.
+8. **Subscriptions/referrals/notifications** — native entitlement engine, verified referral events and preference-aware delivery.
+9. **Administration** — least-privilege roles, audit trails, service/price management and operational dashboards.
+10. **QA & deployment** — security tests, backups, monitoring, incident response, performance and production review.
 
-## Phase 4 — Marketplace and orders
-- Dynamic forms from documented service schemas.
-- Price revalidation, idempotency, order state machine and provider reconciliation.
-- No success state without provider confirmation.
-
-## Phase 5 — Wallet and payments
-- Double-entry ledger with immutable entries and transactional posting.
-- Payment adapter interface; deposits/withdrawals disabled until provider and compliance setup.
-- Reconciliation, refund handling and audit controls.
-
-## Phases 6–8 — Financial tools
-- Personal/business financial records, portfolios, market-data adapter and savings goals.
-- Market data must identify provider and timestamp; manually recorded assets are not custody.
-- Savings automation cannot move funds without a configured and authorized financial integration.
-- Subscriptions, referrals and notifications with verified qualifying events.
-
-## Phase 9 — Administration
-- RBAC-protected operational console, service/pricing controls, API health, support and audit logs.
-
-## Phase 10 — Verification and deployment
-- Automated tests, threat review, backup/restore test, load checks and production hardening.
-- Keep all live-money and provider purchase capabilities disabled until acceptance tests pass.
-
-## External inputs required
-- Tudowebs API key and exact authenticated endpoint explorer specifications.
-- Email/SMTP provider credentials and verified sending domain.
-- Payment provider selection, credentials, webhook documentation and compliance approval.
-- Licensed crypto market-data provider and its credentials/terms.
-- Production hosting details (PHP version, database, cron, HTTPS and writable storage).
+## Non-negotiable invariants
+- Never trust a browser-supplied amount, balance, role, price or order status.
+- A provider order is not successful until the provider's documented success state is confirmed.
+- All ledger postings are balanced and immutable; corrections use compensating entries.
+- Idempotency keys are unique per operation and scoped to the authenticated user.
+- Webhook signatures, timestamps and event IDs must be verified before processing.
+- API keys and payment secrets are never sent to the browser or committed to source control.
+- Market prices are timestamped and labelled with their source; no fake live data.
+- A portfolio is a tracking ledger, not evidence of custody.
+- Recurring savings execution must use an authorized mandate, duplicate-safe schedule processing and ledger reconciliation.
