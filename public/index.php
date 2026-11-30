@@ -59,6 +59,21 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
     }
 }
 
+if ($path === '/portfolio') {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Portfolio/PortfolioController.php';
+        $portfolio = new \\Veltron\\Portfolio\\PortfolioController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $portfolio->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    } catch (Throwable $exception) {
+        error_log('Veltron portfolio module unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Portfolio records are temporarily unavailable.';
+    }
+    exit;
+}
+
 if ($path === '/finance') {
     try {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
