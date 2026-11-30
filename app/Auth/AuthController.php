@@ -16,6 +16,9 @@ final class AuthController
         if (!in_array($path, $routes, true)) return false;
         if ($path === '/dashboard') {
             if (empty($_SESSION['user_id'])) { $this->redirect('/login'); }
+            $sessionCheck = $this->db->prepare('SELECT id FROM user_sessions WHERE id=? AND user_id=? AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+            $sessionCheck->execute([hash('sha256',session_id()),(int)$_SESSION['user_id']]);
+            if (!$sessionCheck->fetchColumn()) { $this->logout(); $this->redirect('/login'); }
             $q = $this->db->prepare('SELECT email, status, created_at FROM users WHERE id = ? LIMIT 1');
             $q->execute([(int)$_SESSION['user_id']]);
             $user = $q->fetch();
