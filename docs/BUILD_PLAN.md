@@ -18,7 +18,7 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 3. **Tudowebs discovery** — backend-only client; verify GET /catalog and GET /plan; normalize catalogue and plan; expose only entitled services.
 4. **Marketplace & orders** — implement only service operations found in authenticated endpoint explorer; price revalidation, idempotency, provider status reconciliation.
 5. **Wallet & payments** — double-entry ledger, deposit adapter, reconciliation and refunds; no live funds until a gateway and compliance are approved.
-6. **Finance & portfolio** — manual income/expense records are implemented with per-currency monthly summaries; manual asset/portfolio transactions, performance and exports remain.
+6. **Finance & portfolio** — manual income/expense records are implemented with per-currency monthly summaries; manual asset buys/sells and holdings tracking are implemented; verified market pricing, performance and exports remain.
 7. **Market data & savings** — licensed market-data adapter, watchlists, source-timestamped tick stream, savings goals and reminders; no custody claims.
 8. **Subscriptions/referrals/notifications** — native entitlement engine, verified referral events and preference-aware delivery.
 9. **Administration** — least-privilege roles, audit trails, service/price management and operational dashboards.
