@@ -33,7 +33,7 @@ final class AuthController
                 $recent = $this->db->prepare('SELECT reference,status,currency,amount_minor,created_at FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 5');
                 $recent->execute([(int)$_SESSION['user_id']]);
                 $recentOrders = $recent->fetchAll();
-            } catch (\\Throwable $exception) {
+            } catch (Throwable $exception) {
                 // The account workspace remains available while optional modules are migrated.
                 error_log('Veltron dashboard order summary unavailable: '.$exception->getMessage());
             }
@@ -267,6 +267,12 @@ final class AuthController
         $_SESSION=[];
         if (ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'] ?? '',(bool)$p['secure'],(bool)$p['httponly']); }
         session_destroy();
+    }
+
+    private function workspacePage(string $title, string $body): void
+    {
+        http_response_code(200);
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101b35"><title>'.$this->e($title).' · Veltron Digital</title><link rel="stylesheet" href="/assets/css/app.css"></head><body class="workspace-body"><nav class="workspace-nav"><a class="brand" href="/"><span class="brand-mark">V<span>.</span></span><span class="brand-name">VELTRON<span>DIGITAL</span></span></a><a href="/">Visit website ↗</a></nav><main class="workspace-main">'.$body.'</main><footer class="workspace-footer">© '.date('Y').' Veltron Digital · Your digital world, one powerful platform.</footer></body></html>';
     }
 
     private function page(string $title,string $body): void
