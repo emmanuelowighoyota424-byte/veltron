@@ -72,6 +72,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [ ] Apply and test database migrations on supported MySQL/MariaDB versions
 - [x] Authenticated dashboard workspace with verified account state, order summary and recent orders (no fabricated wallet or market balances)
 - [ ] Tudowebs catalogue/plan synchronization (requires verified API contract and credentials)
+- [x] Manual personal income/expense records with currency-aware monthly summaries
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
