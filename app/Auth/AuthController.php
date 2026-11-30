@@ -175,13 +175,13 @@ final class AuthController
         $subject = hash('sha256', strtolower(trim($identity)) . '|' . $ip);
         $this->db->beginTransaction();
         try {
-            $insert = $this->db->prepare('INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES (?,?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
+            $insert = $this->db->prepare('INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES (?,?,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
             $insert->execute([$scope,$subject]);
             $q = $this->db->prepare('SELECT id,window_started_at,attempts,blocked_until FROM auth_rate_limits WHERE scope=? AND subject_hash=? FOR UPDATE');
             $q->execute([$scope,$subject]); $row=$q->fetch();
-            $now = new \\DateTimeImmutable('now', new \\DateTimeZone('UTC'));
-            $started = new \\DateTimeImmutable((string)$row['window_started_at'], new \\DateTimeZone('UTC'));
-            $blocked = !empty($row['blocked_until']) ? new \\DateTimeImmutable((string)$row['blocked_until'], new \\DateTimeZone('UTC')) : null;
+            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $started = new \DateTimeImmutable((string)$row['window_started_at'], new \DateTimeZone('UTC'));
+            $blocked = !empty($row['blocked_until']) ? new \DateTimeImmutable((string)$row['blocked_until'], new \DateTimeZone('UTC')) : null;
             if ($blocked && $blocked > $now) { $this->db->commit(); return true; }
             if (($now->getTimestamp() - $started->getTimestamp()) >= ($windowMinutes * 60)) {
                 $u=$this->db->prepare('UPDATE auth_rate_limits SET window_started_at=UTC_TIMESTAMP(),attempts=1,blocked_until=NULL WHERE id=?');
@@ -193,7 +193,7 @@ final class AuthController
             $u->execute([$attempts,(int)$row['id']]);
             $this->db->commit();
             return $attempts > $limit;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             throw $e;
         }
