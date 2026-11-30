@@ -64,7 +64,7 @@ if ($path === '/portfolio') {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Portfolio/PortfolioController.php';
-        $portfolio = new \\Veltron\\Portfolio\\PortfolioController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $portfolio = new \Veltron\Portfolio\PortfolioController(\Veltron\Database\Connection::fromEnvironment());
         $portfolio->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
     } catch (Throwable $exception) {
         error_log('Veltron portfolio module unavailable: ' . $exception->getMessage());
@@ -79,7 +79,7 @@ if ($path === '/finance') {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Finance/FinanceController.php';
-        $finance = new \\Veltron\\Finance\\FinanceController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $finance = new \Veltron\Finance\FinanceController(\Veltron\Database\Connection::fromEnvironment());
         $finance->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
     } catch (Throwable $exception) {
         error_log('Veltron finance module unavailable: ' . $exception->getMessage());
