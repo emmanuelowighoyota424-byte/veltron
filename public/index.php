@@ -59,6 +59,21 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
     }
 }
 
+if ($path === '/finance') {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Finance/FinanceController.php';
+        $finance = new \\Veltron\\Finance\\FinanceController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $finance->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    } catch (Throwable $exception) {
+        error_log('Veltron finance module unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Finance records are temporarily unavailable.';
+    }
+    exit;
+}
+
 $pages = [
     '/' => ['title' => 'Your digital world, unified', 'active' => 'home'],
     '/about' => ['title' => 'About Veltron Digital', 'active' => 'about'],
