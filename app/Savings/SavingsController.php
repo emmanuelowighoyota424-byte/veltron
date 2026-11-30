@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace Veltron\\Savings;
+namespace Veltron\Savings;
 
 use PDO;
 use Throwable;
-use Veltron\\Security\\Csrf;
+use Veltron\Security\Csrf;
 
 final class SavingsController
 {
@@ -68,14 +68,14 @@ final class SavingsController
             $goalQ=$this->db->prepare("SELECT id,currency,status FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE");
             $goalQ->execute([(int)$goalId,$userId]);
             $goal=$goalQ->fetch(PDO::FETCH_ASSOC);
-            if (!$goal || $goal['status']!=='active') throw new \\DomainException('Only an active goal belonging to your account can receive a progress entry.');
+            if (!$goal || $goal['status']!=='active') throw new \DomainException('Only an active goal belonging to your account can receive a progress entry.');
             $minor=$this->toMinor($amount,(string)$goal['currency']);
-            if ($minor===null || $minor<1) throw new \\DomainException('Enter a positive amount using the goal currency decimal places.');
+            if ($minor===null || $minor<1) throw new \DomainException('Enter a positive amount using the goal currency decimal places.');
             $insert=$this->db->prepare("INSERT INTO savings_contributions (goal_id,schedule_id,ledger_transaction_id,source,idempotency_key,amount_minor,currency,notes,status,contributed_at) VALUES (?,NULL,NULL,'manual',?,?,?,?,'posted',UTC_TIMESTAMP())");
             $insert->execute([(int)$goalId,bin2hex(random_bytes(16)),$minor,$goal['currency'],$notes!==''?$notes:null]);
             $this->db->commit();
             $this->redirect('/savings');
-        } catch (\\DomainException $e) {
+        } catch (\DomainException $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             $this->show($userId,$e->getMessage());
             return true;
@@ -123,7 +123,7 @@ final class SavingsController
 
     private function toMinor(string $input,string $currency): ?int
     {
-        if(!preg_match('/^(?:0|[1-9][0-9]{0,11})(?:\\.([0-9]{1,3}))?$/D',$input,$m)) return null;
+        if(!preg_match('/^(?:0|[1-9][0-9]{0,11})(?:\.([0-9]{1,3}))?$/D',$input,$m)) return null;
         $d=$this->currencyDigits($currency); $fraction=$m[1]??'';
         if(strlen($fraction)>$d) return null;
         $whole=(int)strtok($input,'.');
@@ -139,8 +139,8 @@ final class SavingsController
     private function formatMinor(int $v,string $c): string { $d=$this->currencyDigits($c); return number_format($v/(10**$d),$d); }
     private function validDate(string $date,bool $allowFuture): bool
     {
-        $d=\\DateTimeImmutable::createFromFormat('!Y-m-d',$date,new \\DateTimeZone('UTC'));
-        return $d!==false && $d->format('Y-m-d')===$date && ($allowFuture || $date<=gmdate('Y-m-d'));
+        $d=\DateTimeImmutable::createFromFormat('!Y-m-d',$date,new \DateTimeZone('UTC'));
+        return $d!==false && $d->format('Y-m-d')===$date && ($allowFuture ? $date>=gmdate('Y-m-d') : $date<=gmdate('Y-m-d'));
     }
     private function e(string $v): string { return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
     private function render(string $body): void
