@@ -81,3 +81,6 @@ a.workspace-module:hover{transform:translateY(-3px);border-color:#b9cbef}
 .finance-empty{text-align:center!important;color:#8995a8!important;padding:28px!important}
 @media(max-width:760px){.finance-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.finance-header{align-items:flex-start}.finance-form{grid-template-columns:1fr}.finance-form .finance-description{grid-column:auto}.finance-panel{padding:17px}.finance-panel-heading h2{font-size:19px}}
+
+/* Manual portfolio tracker */
+.portfolio-note{color:#78859a;font-size:12px;line-height:1.7}
