@@ -5,6 +5,9 @@ declare(strict_types=1);
  * Veltron Digital — public entry point.
  * Keep the document root pointed at /public. Never place secrets or storage here.
  */
+require_once dirname(__DIR__) . '/app/Support/Env.php';
+\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
+
 $env = getenv('APP_ENV') ?: 'production';
 $debug = filter_var(getenv('APP_DEBUG') ?: 'false', FILTER_VALIDATE_BOOL);
 
@@ -13,6 +16,9 @@ ini_set('log_errors', '1');
 
 $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
     session_name('veltron_session');
     session_set_cookie_params([
         'lifetime' => 0,
