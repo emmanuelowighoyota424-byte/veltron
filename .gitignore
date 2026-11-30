@@ -1,0 +1,10 @@
+.env
+/vendor/
+/storage/*
+!/storage/.gitkeep
+/public/uploads/*
+!/public/uploads/.gitkeep
+*.log
+.DS_Store
+.phpunit.cache/
+.phpstan/
