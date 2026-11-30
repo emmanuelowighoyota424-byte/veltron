@@ -19,11 +19,45 @@ final class AuthController
             $sessionCheck = $this->db->prepare('SELECT id FROM user_sessions WHERE id=? AND user_id=? AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
             $sessionCheck->execute([hash('sha256',session_id()),(int)$_SESSION['user_id']]);
             if (!$sessionCheck->fetchColumn()) { $this->logout(); $this->redirect('/login'); }
-            $q = $this->db->prepare('SELECT email, status, created_at FROM users WHERE id = ? LIMIT 1');
+            $q = $this->db->prepare('SELECT u.email, u.status, u.email_verified_at, u.created_at, p.display_name FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id = ? LIMIT 1');
             $q->execute([(int)$_SESSION['user_id']]);
             $user = $q->fetch();
-            if (!$user || $user['status'] !== 'active') { $this->logout(); $this->redirect('/login'); }
-            $this->page('Your dashboard', '<div class="auth-card"><p class="eyebrow">VELTRON WORKSPACE</p><h1>Welcome back.</h1><p>You are signed in as <strong>'.$this->e($user['email']).'</strong>.</p><p class="muted">Your account is active. Dashboard modules will appear as their backend services are completed.</p><form method="post" action="/logout">'.Csrf::field().'<button class="button" type="submit">Sign out</button></form></div>');
+            if (!$user || $user['status'] !== 'active' || empty($user['email_verified_at'])) { $this->logout(); $this->redirect('/login'); }
+
+            $orderCount = 0;
+            $recentOrders = [];
+            try {
+                $count = $this->db->prepare('SELECT COUNT(*) FROM orders WHERE user_id=?');
+                $count->execute([(int)$_SESSION['user_id']]);
+                $orderCount = (int)$count->fetchColumn();
+                $recent = $this->db->prepare('SELECT reference,status,currency,amount_minor,created_at FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 5');
+                $recent->execute([(int)$_SESSION['user_id']]);
+                $recentOrders = $recent->fetchAll();
+            } catch (\\Throwable $exception) {
+                // The account workspace remains available while optional modules are migrated.
+                error_log('Veltron dashboard order summary unavailable: '.$exception->getMessage());
+            }
+
+            $name = trim((string)($user['display_name'] ?? ''));
+            if ($name === '') $name = 'there';
+            $orderRows = '';
+            foreach ($recentOrders as $order) {
+                $amount = number_format(((int)$order['amount_minor']) / 100, 2);
+                $orderRows .= '<tr><td>'.$this->e((string)$order['reference']).'</td><td><span class="workspace-status status-'. $this->e((string)$order['status']).'">'.$this->e(ucfirst((string)$order['status'])).'</span></td><td>'.$this->e((string)$order['currency']).' '.$amount.'</td><td>'.$this->e(date('M j, Y', strtotime((string)$order['created_at']))).'</td></tr>';
+            }
+            if ($orderRows === '') $orderRows = '<tr><td colspan="4" class="workspace-empty">Your orders will appear here when you place one.</td></tr>';
+
+            $body = '<div class="workspace-shell"><header class="workspace-header"><div><span class="section-kicker">VELTRON WORKSPACE</span><h1>Welcome, '.$this->e($name).'.</h1><p>Here is your account overview.</p></div><form method="post" action="/logout">'.Csrf::field().'<button class="workspace-signout" type="submit">Sign out</button></form></header>
+            <section class="workspace-summary"><div><span class="workspace-label">ACCOUNT</span><strong>'.$this->e((string)$user['email']).'</strong><small><i></i> Active and email verified</small></div><div><span class="workspace-label">ORDERS</span><strong>'.number_format($orderCount).'</strong><small>Orders placed through Veltron</small></div><div><span class="workspace-label">MEMBER SINCE</span><strong>'. $this->e(date('M Y', strtotime((string)$user['created_at']))).'</strong><small>Veltron account</small></div></section>
+            <section class="workspace-section"><div class="workspace-section-heading"><div><span class="section-kicker">YOUR TOOLS</span><h2>One workspace. More possibilities.</h2></div></div><div class="workspace-modules">
+            <a class="workspace-module" href="/services"><span class="module-symbol module-blue">↗</span><strong>Digital services</strong><small>Browse available services and products.</small><b>Explore services →</b></a>
+            <article class="workspace-module module-disabled"><span class="module-symbol module-cyan">◈</span><strong>Wallet &amp; transactions</strong><small>Wallet operations will appear after payment and ledger workflows are enabled.</small><em>In development</em></article>
+            <article class="workspace-module module-disabled"><span class="module-symbol module-violet">⌁</span><strong>Portfolio &amp; markets</strong><small>Track recorded assets and view market data when a verified data source is connected.</small><em>In development</em></article>
+            <article class="workspace-module module-disabled"><span class="module-symbol module-green">▦</span><strong>Savings &amp; goals</strong><small>Organise savings goals when the supporting workflows are ready.</small><em>In development</em></article>
+            </div></section>
+            <section class="workspace-section workspace-orders"><div class="workspace-section-heading"><div><span class="section-kicker">ACTIVITY</span><h2>Recent orders</h2></div><span class="workspace-count">'.$orderCount.' total</span></div><div class="workspace-table-wrap"><table><thead><tr><th>REFERENCE</th><th>STATUS</th><th>AMOUNT</th><th>DATE</th></tr></thead><tbody>'.$orderRows.'</tbody></table></div></section>
+            <p class="workspace-footnote">Veltron only displays balances, transactions and market information after their source integrations are configured and verified.</p></div>';
+            $this->workspacePage('Your dashboard', $body);
             return true;
         }
         if ($method === 'POST' && !Csrf::verify($_POST['_csrf'] ?? null)) {
