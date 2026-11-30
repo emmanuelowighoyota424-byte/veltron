@@ -63,6 +63,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Responsive visual system and navigation
 - [x] Environment configuration example and security-oriented project conventions
 - [x] Tudowebs backend read-client foundation for catalog and plan (not yet verified against live account responses)
+- [x] Read-only provider response-shape inspector and hardened HTTPS request controls
 - [x] Initial double-entry ledger and identity/finance/portfolio/savings/support schema
 - [x] TOTP generation/verification foundation, replay-counter migration and AES-256-GCM secret vault
 - [x] Globalgle capability and proposed-architecture mapping
