@@ -84,3 +84,17 @@ a.workspace-module:hover{transform:translateY(-3px);border-color:#b9cbef}
 
 /* Manual portfolio tracker */
 .portfolio-note{color:#78859a;font-size:12px;line-height:1.7}
+
+/* Savings goals workspace */
+.savings-goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:0 0 24px}
+.savings-goal-card{background:#fff;border:1px solid #e6eaf1;border-radius:18px;padding:22px;box-shadow:0 8px 28px rgba(16,27,53,.045)}
+.savings-goal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.savings-goal-top h3{margin:8px 0 18px;color:#172440;font-size:19px}
+.savings-goal-top>strong{font-size:20px;color:#2463d3}
+.savings-progress{height:9px;background:#edf1f7;border-radius:20px;overflow:hidden}
+.savings-progress span{display:block;height:100%;background:linear-gradient(90deg,#3976e8,#35b7c7);border-radius:20px}
+.savings-goal-totals{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 5px;align-items:baseline}
+.savings-goal-totals strong{font-size:18px;color:#172440}
+.savings-goal-totals span,.savings-goal-card>small{color:#77849a;font-size:12px}
+.savings-inline-form{margin-top:14px}
+.savings-inline-form button{font-size:12px}
