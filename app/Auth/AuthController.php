@@ -134,6 +134,9 @@ final class AuthController
             if (filter_var($email,FILTER_VALIDATE_EMAIL)) {
                 $q=$this->db->prepare("SELECT id FROM users WHERE email=? AND status='active' LIMIT 1"); $q->execute([$email]); $id=$q->fetchColumn();
                 if ($id) {
+                    // A newly issued reset link invalidates every older unused reset link.
+                    $invalidate=$this->db->prepare("UPDATE email_action_tokens SET consumed_at=UTC_TIMESTAMP() WHERE user_id=? AND purpose='reset_password' AND consumed_at IS NULL");
+                    $invalidate->execute([(int)$id]);
                     $token=bin2hex(random_bytes(32));
                     $t=$this->db->prepare("INSERT INTO email_action_tokens (user_id,purpose,token_hash,expires_at) VALUES (?,'reset_password',?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE))");
                     $t->execute([(int)$id,hash('sha256',$token)]);
