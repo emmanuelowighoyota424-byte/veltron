@@ -127,7 +127,7 @@ final class FinanceController
         <section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">NEW RECORD</span><h2>Add income or expense</h2></div></div>
         <form method="post" class="finance-form">'.Csrf::field().'
         <label>Record type<select name="record_type" id="finance-type"><option value="expense"'.($type==='expense'?' selected':'').'>Expense</option><option value="income"'.($type==='income'?' selected':'').'>Income</option></select></label>
-        <label>Category<select name="category" required>'.$options.'</select></label>
+        <label>Category<select name="category" id="finance-category" required>'.$options.'</select></label>
         <label>Amount<input name="amount" inputmode="decimal" placeholder="0.00" value="'.htmlspecialchars((string)($old['amount'] ?? ''), ENT_QUOTES, 'UTF-8').'" required></label>
         <label>Currency<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" value="'.htmlspecialchars($currency, ENT_QUOTES, 'UTF-8').'" required></label>
         <label>Date<input type="date" name="occurred_on" value="'.htmlspecialchars((string)($old['occurred_on'] ?? gmdate('Y-m-d')), ENT_QUOTES, 'UTF-8').'" required></label>
