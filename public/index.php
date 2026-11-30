@@ -31,7 +31,7 @@ header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fo
 
 // Load server-side configuration before routing. The .env file must live above /public.
 require_once dirname(__DIR__) . '/app/Support/Env.php';
-\\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
+\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
@@ -44,9 +44,9 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Auth/Mailer.php';
         require_once dirname(__DIR__) . '/app/Auth/AuthController.php';
-        $auth = new \\Veltron\\Auth\\AuthController(
-            \\Veltron\\Database\\Connection::fromEnvironment(),
-            new \\Veltron\\Auth\\Mailer()
+        $auth = new \Veltron\\Auth\\AuthController(
+            \Veltron\\Database\\Connection::fromEnvironment(),
+            new \Veltron\\Auth\\Mailer()
         );
         if ($auth->handle($path, $_SERVER['REQUEST_METHOD'] ?? 'GET')) exit;
     } catch (Throwable $exception) {
