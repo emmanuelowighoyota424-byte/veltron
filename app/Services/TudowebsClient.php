@@ -18,8 +18,20 @@ final class TudowebsClient
         if (!extension_loaded('curl')) {
             throw new \RuntimeException('PHP cURL extension is required.');
         }
-        if ($this->apiKey === '') {
+        if (trim($this->apiKey) === '') {
             throw new \RuntimeException('Tudowebs API key is not configured.');
+        }
+        $parts = parse_url($this->baseUrl);
+        if (!is_array($parts)
+            || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
+            || strtolower((string)($parts['host'] ?? '')) !== 'tudowebs.com'
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || rtrim((string)($parts['path'] ?? ''), '/') !== '/api/v1') {
+            throw new \InvalidArgumentException('Tudowebs base URL must be the documented HTTPS API base.');
+        }
+        if ($this->timeout < 1 || $this->timeout > 60) {
+            throw new \InvalidArgumentException('Provider timeout must be between 1 and 60 seconds.');
         }
     }
 
@@ -39,7 +51,7 @@ final class TudowebsClient
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_HTTPHEADER => [
                 'Accept: application/json',
-                'Authorization: Bearer ' . $this->apiKey,
+                'Authorization: Bearer ' . trim($this->apiKey),
             ],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
@@ -52,14 +64,12 @@ final class TudowebsClient
 
         $body = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
         curl_close($ch);
 
         if ($body === false) {
-            throw new \RuntimeException('Tudowebs connection failed: ' . $error);
+            throw new \RuntimeException('Tudowebs connection failed. Check server connectivity and TLS configuration.');
         }
         if ($status < 200 || $status >= 300) {
-            // Never include Authorization headers or secrets in logs/exceptions.
             throw new \RuntimeException('Tudowebs returned HTTP ' . $status . '.');
         }
 
