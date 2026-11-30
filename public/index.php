@@ -29,8 +29,33 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 
+// Load server-side configuration before routing. The .env file must live above /public.
+require_once dirname(__DIR__) . '/app/Support/Env.php';
+\\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
+
+// Authentication routes use the database-backed controller. Public marketing pages
+// remain available if database credentials have not yet been configured.
+if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-password','/reset-password','/dashboard'], true)) {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Auth/Mailer.php';
+        require_once dirname(__DIR__) . '/app/Auth/AuthController.php';
+        $auth = new \\Veltron\\Auth\\AuthController(
+            \\Veltron\\Database\\Connection::fromEnvironment(),
+            new \\Veltron\\Auth\\Mailer()
+        );
+        if ($auth->handle($path, $_SERVER['REQUEST_METHOD'] ?? 'GET')) exit;
+    } catch (Throwable $exception) {
+        error_log('Veltron authentication unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Account services are temporarily unavailable. Please try again later.';
+        exit;
+    }
+}
 
 $pages = [
     '/' => ['title' => 'Your digital world, unified', 'active' => 'home'],
