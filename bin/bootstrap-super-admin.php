@@ -7,7 +7,7 @@ declare(strict_types=1);
  * php bin/bootstrap-super-admin.php admin@example.com
  */
 require_once dirname(__DIR__) . '/app/Support/Env.php';
-\\Veltron\\Support\\Env::load(dirname(__DIR__) . '/.env');
+\Veltron\Support\Env::load(dirname(__DIR__) . '/.env');
 require_once dirname(__DIR__) . '/app/Database/Connection.php';
 
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit(1); }
@@ -18,7 +18,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
 }
 
 try {
-    $db = \\Veltron\\Database\\Connection::fromEnvironment();
+    $db = \Veltron\Database\Connection::fromEnvironment();
     $db->beginTransaction();
     $lock = $db->query("SELECT id FROM roles WHERE name='super_admin' FOR UPDATE")->fetchColumn();
     if (!$lock) throw new RuntimeException('The super_admin role is missing. Apply database/schema.sql first.');
