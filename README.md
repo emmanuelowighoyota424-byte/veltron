@@ -78,7 +78,6 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Authenticated customer support ticket creation, user-owned conversation threads and replies
 - [x] Authenticated in-app notification inbox with unread counts and ownership-scoped read actions (event producers and external delivery pending)
 - [ ] Marketplace orders and provider status reconciliation
-- [x] Read-only payment/order/ledger exception review (not automated matching or financial action)
 - [ ] Payment gateway adapters and controlled financial reconciliation
 - [x] Role-gated administration console, customer account controls, staff support queue and audit history (requires migration 006 and one-time CLI super-admin bootstrap)
 - [x] Read-only admin operations monitor for orders, ledger transactions, webhook metadata and provider API logs (requires migration 007; no financial mutations)
