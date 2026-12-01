@@ -98,3 +98,17 @@ a.workspace-module:hover{transform:translateY(-3px);border-color:#b9cbef}
 .savings-goal-totals span,.savings-goal-card>small{color:#77849a;font-size:12px}
 .savings-inline-form{margin-top:14px}
 .savings-inline-form button{font-size:12px}
+
+/* Customer support workspace */
+.support-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.6fr);gap:18px;align-items:start}
+.support-ticket-item{display:block;padding:14px 12px;border:1px solid #e7ebf2;border-radius:11px;margin:10px 0;color:#172440;text-decoration:none}
+.support-ticket-item strong,.support-ticket-item small{display:block}
+.support-ticket-item strong{font-size:13px;margin-bottom:6px}
+.support-ticket-item small{font-size:10px;color:#7b879a}
+.support-ticket-active{border-color:#8aabef;background:#f5f8ff}
+.support-message{max-width:88%;padding:14px 16px;margin:14px 0;border-radius:13px;background:#f1f4f9}
+.support-message p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 9px;font-size:13px;line-height:1.65;color:#27344c}
+.support-message small{font-size:10px;color:#78859a}
+.support-message-mine{margin-left:auto;background:#eaf1ff}
+.support-reply-form textarea,.finance-form textarea{width:100%;min-width:0;border:1px solid #dfe6f0;border-radius:9px;padding:12px;background:#fff;color:#17233c;font:12px 'DM Sans',sans-serif;resize:vertical}
+@media(max-width:680px){.support-layout{grid-template-columns:1fr}.support-message{max-width:100%}}
