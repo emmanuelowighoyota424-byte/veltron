@@ -121,13 +121,14 @@ final class AdminController
     private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
     {
         $tab = $tab !== '' ? $tab : (string)($_GET['tab'] ?? 'overview');
-        if (!in_array($tab,['overview','users','support','audit'],true)) $tab='overview';
+        if (!in_array($tab,['overview','users','support','audit','operations'],true)) $tab='overview';
         $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · OPERATIONS</span><h1>Administration</h1><p>Role-gated operational tools and staff workflows.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>';
         if ($error !== '') $body .= '<p class="finance-error">'.$this->e($error).'</p>';
-        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').'</nav>';
+        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').'</nav>';
         if ($tab==='users' && $this->can('users.read')) $body .= $this->users();
         elseif ($tab==='support' && $this->can('support.read')) $body .= $this->support($ticketId ?? (filter_input(INPUT_GET,'ticket',FILTER_VALIDATE_INT) ?: null));
         elseif ($tab==='audit' && $this->can('audit.read')) $body .= $this->auditLog();
+        elseif ($tab==='operations' && $this->can('operations.read')) $body .= $this->operations();
         else $body .= $this->overview();
         $this->render($body);
     }
@@ -144,7 +145,7 @@ final class AdminController
             try { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>'.number_format((int)$this->db->query($sql)->fetchColumn()).'</strong></div>'; }
             catch (Throwable $e) { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>—</strong></div>'; }
         }
-        return '<section class="admin-stats">'.implode('',$stats).'</section><section class="finance-panel"><h2>Operations workspace</h2><p class="workspace-footnote">Use the tabs above to manage customer accounts, work the support queue and review administrative actions. Access is derived from database role permissions, not browser input.</p></section>';
+        return '<section class="admin-stats">'.implode('',$stats).'</section><section class="finance-panel"><h2>Operations workspace</h2><p class="workspace-footnote">Use the tabs above to manage customer accounts, work the support queue and review administrative actions. Access is derived from database role permissions, not browser input.</p>'.($this->can('operations.read')?'<p><a class="text-link" href="/admin?tab=operations">Review orders, ledger activity, webhooks and provider API health →</a></p>':'').'</section>';
     }
 
     private function users(): string
@@ -186,6 +187,63 @@ final class AdminController
         if($this->can('support.reply') && !in_array($ticket['status'],['resolved','closed'],true)) $forms.='<form method="post" class="finance-form">'.Csrf::field().'<input type="hidden" name="action" value="ticket_reply"><input type="hidden" name="ticket_id" value="'.$selected.'"><label class="finance-description">Reply to '.$this->e($ticket['email']).'<textarea name="message" maxlength="10000" rows="4" required></textarea></label><button class="button" type="submit">Send customer reply</button></form>';
         if($this->can('support.internal_note') && !in_array($ticket['status'],['resolved','closed'],true)) $forms.='<form method="post" class="finance-form">'.Csrf::field().'<input type="hidden" name="action" value="ticket_internal"><input type="hidden" name="ticket_id" value="'.$selected.'"><label class="finance-description">Internal staff note<textarea name="message" maxlength="10000" rows="3" required></textarea></label><button class="workspace-signout" type="submit">Add internal note</button></form>';
         return $html.'<section class="finance-panel"><span class="section-kicker">'.$this->e($ticket['ticket_ref']).' · '.$this->e($ticket['email']).'</span><h2>'.$this->e($ticket['subject']).'</h2>'.$thread.$forms.'</section>';
+    }
+
+    /**
+     * Read-only operational visibility. Payloads and request data are deliberately
+     * omitted because they may contain personal data, credentials or provider secrets.
+     */
+    private function operations(): string
+    {
+        $sections = [
+            'Recent orders' => [
+                'sql' => "SELECT o.id,o.reference,o.provider,o.status,o.currency,o.amount_minor,o.created_at,u.email FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC,o.id DESC LIMIT 50",
+                'headers' => ['REFERENCE','CUSTOMER','PROVIDER','STATUS','AMOUNT','CREATED'],
+                'render' => static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['email']).'</td><td>'.$e($r['provider']).'</td><td>'.$e($r['status']).'</td><td>'.$e($r['currency']).' '.number_format(((int)$r['amount_minor'])/100,2).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
+                },
+            ],
+            'Ledger transactions' => [
+                'sql' => "SELECT id,reference,transaction_type,status,created_at,posted_at FROM ledger_transactions ORDER BY created_at DESC,id DESC LIMIT 50",
+                'headers' => ['REFERENCE','TYPE','STATUS','CREATED','POSTED'],
+                'render' => static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['transaction_type']).'</td><td>'.$e($r['status']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td><td>'.($r['posted_at']?$e(date('M j, Y H:i',strtotime($r['posted_at']))):'—').'</td></tr>';
+                },
+            ],
+            'Webhook events' => [
+                'sql' => "SELECT provider,event_id,event_type,signature_valid,processed_at,received_at FROM webhook_events ORDER BY received_at DESC,id DESC LIMIT 50",
+                'headers' => ['PROVIDER','EVENT ID','EVENT TYPE','SIGNATURE','PROCESSING','RECEIVED'],
+                'render' => static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['provider']).'</td><td>'.$e($r['event_id']).'</td><td>'.$e($r['event_type']).'</td><td>'.((int)$r['signature_valid']===1?'Valid':'Not verified').'</td><td>'.($r['processed_at']?$e(date('M j, H:i',strtotime($r['processed_at']))):'Pending').'</td><td>'.$e(date('M j, H:i',strtotime($r['received_at']))).'</td></tr>';
+                },
+            ],
+            'Provider API activity' => [
+                'sql' => "SELECT provider,operation,http_status,success,duration_ms,error_code,created_at FROM api_logs ORDER BY created_at DESC,id DESC LIMIT 50",
+                'headers' => ['PROVIDER','OPERATION','HTTP','RESULT','DURATION','ERROR CODE','CREATED'],
+                'render' => static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['provider']).'</td><td>'.$e($r['operation']).'</td><td>'.$e((string)($r['http_status']??'—')).'</td><td>'.((int)$r['success']===1?'Success':'Failed').'</td><td>'.$e((string)($r['duration_ms']??'—')).'</td><td>'.$e((string)($r['error_code']??'—')).'</td><td>'.$e(date('M j, H:i',strtotime($r['created_at']))).'</td></tr>';
+                },
+            ],
+        ];
+
+        $html = '<section class="finance-panel"><span class="section-kicker">READ-ONLY MONITORING</span><h2>Financial and provider operations</h2><p class="workspace-footnote">This view reports persisted records only. It does not initiate payments, alter ledger entries, retry provider requests or mark webhooks as processed. Raw webhook payloads and provider responses are intentionally hidden.</p></section>';
+        foreach ($sections as $title => $config) {
+            try {
+                $rows = '';
+                $q = $this->db->query($config['sql']);
+                foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $record) {
+                    $rows .= $config['render']($record, fn($value): string => $this->e((string)$value));
+                }
+                if ($rows === '') $rows = '<tr><td colspan="'.count($config['headers']).'" class="workspace-empty">No records found.</td></tr>';
+                $headers = '';
+                foreach ($config['headers'] as $heading) $headers .= '<th>'.$this->e($heading).'</th>';
+                $html .= '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">LATEST 50 RECORDS</span><h2>'.$this->e($title).'</h2></div></div><div class="workspace-table-wrap"><table><thead><tr>'.$headers.'</tr></thead><tbody>'.$rows.'</tbody></table></div></section>';
+            } catch (Throwable $exception) {
+                error_log('Veltron operations read failed for '.$title.': '.$exception->getMessage());
+                $html .= '<section class="finance-panel"><h2>'.$this->e($title).'</h2><p class="workspace-empty">This data source is not available. Confirm that the initial schema is applied.</p></section>';
+            }
+        }
+        return $html;
     }
 
     private function auditLog(): string
