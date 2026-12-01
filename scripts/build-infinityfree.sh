@@ -26,6 +26,7 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  RewriteRule ^\\.well-known/ - [L]
   RewriteRule ^(app|database|bin|docs|tests|scripts|storage|dist)(/|$) - [F,L,NC]
   RewriteRule (^|/)\. - [F,L]
   RewriteCond %{REQUEST_FILENAME} !-f
