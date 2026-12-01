@@ -59,6 +59,21 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
     }
 }
 
+if ($path === '/notifications') {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Notifications/NotificationsController.php';
+        $notifications = new \\Veltron\\Notifications\\NotificationsController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $notifications->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    } catch (Throwable $exception) {
+        error_log('Veltron notifications module unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Notifications are temporarily unavailable.';
+    }
+    exit;
+}
+
 if ($path === '/support') {
     try {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
