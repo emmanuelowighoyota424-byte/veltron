@@ -64,7 +64,7 @@ if ($path === '/notifications') {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Notifications/NotificationsController.php';
-        $notifications = new \\Veltron\\Notifications\\NotificationsController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $notifications = new \Veltron\Notifications\NotificationsController(\Veltron\Database\Connection::fromEnvironment());
         $notifications->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
     } catch (Throwable $exception) {
         error_log('Veltron notifications module unavailable: ' . $exception->getMessage());
