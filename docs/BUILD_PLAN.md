@@ -40,7 +40,7 @@ Customer support user-side ticket creation and replies are implemented; staff qu
 
 ### Administration setup
 
-Apply `database/migrations/006_admin_rbac.sql` after migrations 002-005. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.
+Apply migrations 002-005 in order, then `database/migrations/006_admin_rbac.sql` and `database/migrations/007_operations_read_permissions.sql`. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.
 
 
 ## InfinityFree delivery
