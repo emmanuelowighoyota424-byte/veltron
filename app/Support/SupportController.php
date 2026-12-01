@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace Veltron\\Support;
+namespace Veltron\Support;
 
 use PDO;
 use Throwable;
-use Veltron\\Security\\Csrf;
+use Veltron\Security\Csrf;
 
 final class SupportController
 {
@@ -52,11 +52,11 @@ final class SupportController
         try{
             $this->db->beginTransaction();
             $q=$this->db->prepare('SELECT id,status FROM support_tickets WHERE id=? AND user_id=? FOR UPDATE');$q->execute([(int)$ticketId,$userId]);$ticket=$q->fetch(PDO::FETCH_ASSOC);
-            if(!$ticket||in_array($ticket['status'],['resolved','closed'],true))throw new \\DomainException('This ticket is unavailable or closed to replies.');
+            if(!$ticket||in_array($ticket['status'],['resolved','closed'],true))throw new \DomainException('This ticket is unavailable or closed to replies.');
             $m=$this->db->prepare('INSERT INTO support_messages (ticket_id,sender_user_id,message_text,is_internal) VALUES (?,?,?,0)');$m->execute([(int)$ticketId,$userId,$message]);
             $this->db->prepare("UPDATE support_tickets SET status='open' WHERE id=? AND user_id=? AND status='pending'")->execute([(int)$ticketId,$userId]);
             $this->db->commit();$this->redirect('/support?ticket='.(int)$ticketId);
-        }catch(\\DomainException $e){if($this->db->inTransaction())$this->db->rollBack();$this->show($userId,$e->getMessage(),(int)$ticketId);return true;}
+        }catch(\DomainException $e){if($this->db->inTransaction())$this->db->rollBack();$this->show($userId,$e->getMessage(),(int)$ticketId);return true;}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Veltron support reply failed: '.$e->getMessage());http_response_code(503);$this->show($userId,'We could not send your reply. Please try again.',(int)$ticketId);return true;}
     }
 
