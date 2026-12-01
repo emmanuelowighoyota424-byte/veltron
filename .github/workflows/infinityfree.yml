@@ -44,11 +44,12 @@ jobs:
           path: dist/infinityfree/
           if-no-files-found: error
           retention-days: 7
+          include-hidden-files: true
 
   deploy:
     name: Deploy to InfinityFree
     needs: build
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: infinityfree-production
     env:
