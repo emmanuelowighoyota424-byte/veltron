@@ -53,7 +53,7 @@ final class AdminController
             $q->execute([(int)$id]); $target = $q->fetch(PDO::FETCH_ASSOC);
             $staff = $this->db->prepare("SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.name<>'customer'");
             $staff->execute([(int)$id]);
-            if (!$target || (int)$staff->fetchColumn() > 0 || !in_array($target['status'], ['active','suspended'], true)) throw new \\DomainException('Only active or suspended customer accounts can be changed here.');
+            if (!$target || (int)$staff->fetchColumn() > 0 || !in_array($target['status'], ['active','suspended'], true)) throw new \DomainException('Only active or suspended customer accounts can be changed here.');
             if ($target['status'] === $status) { $this->db->commit(); $this->redirect('/admin?tab=users'); }
             $u = $this->db->prepare('UPDATE users SET status=? WHERE id=?');
             $u->execute([$status,(int)$id]);
@@ -86,7 +86,7 @@ final class AdminController
             $this->db->beginTransaction();
             $q = $this->db->prepare('SELECT id,status FROM support_tickets WHERE id=? FOR UPDATE');
             $q->execute([(int)$ticketId]); $ticket = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$ticket || in_array($ticket['status'], ['resolved','closed'], true)) throw new \\DomainException('This ticket is closed to new messages.');
+            if (!$ticket || in_array($ticket['status'], ['resolved','closed'], true)) throw new \DomainException('This ticket is closed to new messages.');
             $m = $this->db->prepare('INSERT INTO support_messages (ticket_id,sender_user_id,message_text,is_internal) VALUES (?,?,?,?)');
             $m->execute([(int)$ticketId,$this->actorId,$message,$internal ? 1 : 0]);
             if (!$internal) $this->db->prepare("UPDATE support_tickets SET status='pending' WHERE id=?")->execute([(int)$ticketId]);
