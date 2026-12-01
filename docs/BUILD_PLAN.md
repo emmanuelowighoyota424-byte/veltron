@@ -21,7 +21,7 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 6. **Finance & portfolio** — manual income/expense records are implemented with per-currency monthly summaries; manual asset buys/sells and holdings tracking are implemented; verified market pricing, performance and exports remain.
 7. **Market data & savings** — licensed market-data adapter, watchlists, source-timestamped tick stream, manual savings goals and self-reported progress are implemented; automated transfers, authorized mandates and reminders remain disabled.
 8. **Subscriptions/referrals/notifications** — native entitlement engine, verified referral events and preference-aware delivery.
-9. **Administration** — least-privilege roles, audit trails, service/price management and operational dashboards.
+9. **Administration** — role/permission tables, CLI-only first-super-admin bootstrap, role-gated operations console, customer account status controls with session revocation, staff support queue/replies/internal notes, ticket status/priority management and audit history are implemented. Service/price management, advanced governance and testing remain.
 10. **QA & deployment** — security tests, backups, monitoring, incident response, performance and production review.
 
 Customer support user-side ticket creation and replies are implemented; staff queue and role-gated administration remain pending. The user-side in-app notification inbox supports recent records, unread counts and owner-scoped read actions; event producers and email/Telegram delivery remain pending.
@@ -36,3 +36,4 @@ Customer support user-side ticket creation and replies are implemented; staff qu
 - Market prices are timestamped and labelled with their source; no fake live data.
 - A portfolio is a tracking ledger, not evidence of custody.
 - Recurring savings execution must use an authorized mandate, duplicate-safe schedule processing and ledger reconciliation.
+\n\n### Administration setup\n\nApply `database/migrations/006_admin_rbac.sql` after migrations 002-005. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.\n
