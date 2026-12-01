@@ -36,4 +36,8 @@ Customer support user-side ticket creation and replies are implemented; staff qu
 - Market prices are timestamped and labelled with their source; no fake live data.
 - A portfolio is a tracking ledger, not evidence of custody.
 - Recurring savings execution must use an authorized mandate, duplicate-safe schedule processing and ledger reconciliation.
-\n\n### Administration setup\n\nApply `database/migrations/006_admin_rbac.sql` after migrations 002-005. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.\n
+
+
+### Administration setup
+
+Apply `database/migrations/006_admin_rbac.sql` after migrations 002-005. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.
