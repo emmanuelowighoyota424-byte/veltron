@@ -59,6 +59,21 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
     }
 }
 
+if ($path === '/admin') {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Admin/AdminController.php';
+        $admin = new \Veltron\Admin\AdminController(\Veltron\Database\Connection::fromEnvironment());
+        $admin->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    } catch (Throwable $exception) {
+        error_log('Veltron administration module unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Administration is temporarily unavailable.';
+    }
+    exit;
+}
+
 if ($path === '/notifications') {
     try {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
