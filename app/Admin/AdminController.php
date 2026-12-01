@@ -321,7 +321,7 @@ final class AdminController
             try { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>'.number_format((int)$this->db->query($sql)->fetchColumn()).'</strong></div>'; }
             catch (Throwable $e) { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>—</strong></div>'; }
         }
-        return '<section class="admin-stats">'.implode('',$stats).'</section><section class="finance-panel"><h2>Operations workspace</h2><p class="workspace-footnote">Use the tabs above to manage customer accounts, work the support queue and review administrative actions. Access is derived from database role permissions, not browser input.</p>'.($this->can('operations.read')?'<p><a class="text-link" href="/admin?tab=operations">Review orders, ledger activity, webhooks and provider API health →</a></p>':'').'</section>';
+        return '<section class="admin-stats">'.implode('',$stats).'</section><section class="finance-panel"><h2>Operations workspace</h2><p class="workspace-footnote">Use the tabs above to manage customer accounts, work the support queue and review administrative actions. Access is derived from database role permissions, not browser input.</p>'.($this->can('operations.read')?'<p><a class="text-link" href="/admin?tab=operations">Review orders, ledger activity, webhooks and provider API health →</a></p>':'').($this->can('payments.reconciliation.read')?'<p><a class="text-link" href="/admin?tab=reconciliation">Open reconciliation review queues →</a></p>':'').'</section>';
     }
 
     private function users(): string
@@ -461,7 +461,7 @@ final class AdminController
                 },
             ],
             'Posted ledger transactions with unbalanced currency entries' => [
-                "SELECT lt.reference,lt.transaction_type,le.currency,COUNT(*) AS entry_count,SUM(CASE WHEN le.side='debit' THEN le.amount_minor ELSE 0 END) AS debits,SUM(CASE WHEN le.side='credit' THEN le.amount_minor ELSE 0 END) AS credits FROM ledger_transactions lt JOIN ledger_entries le ON le.transaction_id=lt.id WHERE lt.status='posted' GROUP BY lt.id,lt.reference,lt.transaction_type,le.currency HAVING debits<>credits OR entry_count<2 ORDER BY lt.id DESC LIMIT 100",
+                "SELECT lt.reference,lt.transaction_type,le.currency,COUNT(le.id) AS entry_count,COALESCE(SUM(CASE WHEN le.side='debit' THEN le.amount_minor ELSE 0 END),0) AS debits,COALESCE(SUM(CASE WHEN le.side='credit' THEN le.amount_minor ELSE 0 END),0) AS credits FROM ledger_transactions lt LEFT JOIN ledger_entries le ON le.transaction_id=lt.id WHERE lt.status='posted' GROUP BY lt.id,lt.reference,lt.transaction_type,le.currency HAVING debits<>credits OR entry_count<2 ORDER BY lt.id DESC LIMIT 100",
                 ['REFERENCE','TYPE','CURRENCY','ENTRIES','DEBITS (MINOR)','CREDITS (MINOR)'],
                 static function(array $r, callable $e): string {
                     return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['transaction_type']).'</td><td>'.$e($r['currency']).'</td><td>'.$e((string)$r['entry_count']).'</td><td>'.$e((string)$r['debits']).'</td><td>'.$e((string)$r['credits']).'</td></tr>';
