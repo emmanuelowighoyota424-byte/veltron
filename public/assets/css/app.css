@@ -143,3 +143,6 @@ a.workspace-module:hover{transform:translateY(-3px);border-color:#b9cbef}
 .notification-item .workspace-status{white-space:nowrap}
 @media(max-width:760px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.admin-stats{grid-template-columns:1fr 1fr}.admin-stat{padding:14px}.admin-search{flex-direction:column}}
+
+/* Super-admin staff governance controls */
+.admin-inline-form{display:inline-flex;align-items:center;margin:0}.admin-inline-form button{white-space:nowrap}
