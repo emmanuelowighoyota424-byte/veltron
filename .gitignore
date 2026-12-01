@@ -8,3 +8,6 @@
 .DS_Store
 .phpunit.cache/
 .phpstan/
+
+# Generated deployment packages
+/dist/
