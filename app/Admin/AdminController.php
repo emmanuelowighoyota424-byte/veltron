@@ -118,7 +118,8 @@ final class AdminController
             $user = $this->db->prepare('SELECT id,status,email_verified_at FROM users WHERE id=? FOR UPDATE');
             $user->execute([(int)$userId]);
             $target = $user->fetch(PDO::FETCH_ASSOC);
-            if (!$target || $target['status'] !== 'active' || !$target['email_verified_at']) {
+            if (!$target) throw new \DomainException('The selected account does not exist.');
+            if ($operation === 'assign' && ($target['status'] !== 'active' || !$target['email_verified_at'])) {
                 throw new \DomainException('Staff roles can only be assigned to active, email-verified accounts.');
             }
             $super = $this->db->prepare("SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.name='super_admin'");
@@ -187,7 +188,7 @@ final class AdminController
             $lock = $this->db->prepare('SELECT id,status,priority FROM support_tickets WHERE id=? FOR UPDATE');
             $lock->execute([(int)$id]);
             $ticket = $lock->fetch(PDO::FETCH_ASSOC);
-            if (!$ticket) throw new \\DomainException('The selected ticket could not be found.');
+            if (!$ticket) throw new \DomainException('The selected ticket could not be found.');
             if ($ticket['status'] !== $status || $ticket['priority'] !== $priority) {
                 $q = $this->db->prepare('UPDATE support_tickets SET status=?,priority=? WHERE id=?');
                 $q->execute([$status,$priority,(int)$id]);
@@ -195,7 +196,7 @@ final class AdminController
             }
             $this->db->commit();
             $this->redirect('/admin?tab=support&ticket='.(int)$id);
-        } catch (\\DomainException $e) {
+        } catch (\DomainException $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             $this->show($e->getMessage(),'support',(int)$id); return true;
         } catch (Throwable $e) {
