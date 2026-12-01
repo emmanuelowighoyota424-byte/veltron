@@ -1,0 +1,215 @@
+<?php
+declare(strict_types=1);
+
+namespace Veltron\\Admin;
+
+use PDO;
+use Throwable;
+use Veltron\\Security\\Csrf;
+
+final class AdminController
+{
+    private int $actorId = 0;
+    private array $permissions = [];
+
+    public function __construct(private readonly PDO $db) {}
+
+    public function handle(string $method): bool
+    {
+        if (empty($_SESSION['user_id'])) $this->redirect('/login');
+        $this->actorId = (int) $_SESSION['user_id'];
+        $session = $this->db->prepare('SELECT id FROM user_sessions WHERE id=? AND user_id=? AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+        $session->execute([hash('sha256', session_id()), $this->actorId]);
+        if (!$session->fetchColumn()) { $_SESSION=[]; session_destroy(); $this->redirect('/login'); }
+
+        $q = $this->db->prepare("SELECT p.permission_key FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN users u ON u.id=ur.user_id WHERE ur.user_id=? AND u.status='active' AND u.email_verified_at IS NOT NULL");
+        $q->execute([$this->actorId]);
+        $this->permissions = array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN), true);
+        if (!$this->can('admin.access')) { http_response_code(403); $this->render('<section class="finance-panel"><h1>Access denied</h1><p>Your account does not have administration permissions.</p><a href="/dashboard">Return to dashboard</a></section>'); return true; }
+
+        if ($method === 'POST') {
+            if (!Csrf::verify($_POST['_csrf'] ?? null)) { http_response_code(419); $this->show('Your session expired. Refresh and try again.'); return true; }
+            $action = (string) ($_POST['action'] ?? '');
+            if ($action === 'user_status') return $this->changeUserStatus();
+            if ($action === 'ticket_reply') return $this->ticketMessage(false);
+            if ($action === 'ticket_internal') return $this->ticketMessage(true);
+            if ($action === 'ticket_update') return $this->updateTicket();
+            $this->show('Choose a valid administration action.');
+            return true;
+        }
+        $this->show();
+        return true;
+    }
+
+    private function changeUserStatus(): bool
+    {
+        if (!$this->can('users.status.manage')) return $this->forbidden();
+        $id = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT);
+        $status = (string) ($_POST['status'] ?? '');
+        if (!$id || $id === $this->actorId || !in_array($status, ['active','suspended'], true)) { $this->show('Invalid account status action.'); return true; }
+        try {
+            $this->db->beginTransaction();
+            $q = $this->db->prepare("SELECT u.id,u.status,COUNT(DISTINCT r.id) AS staff_roles FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id AND r.name<>'customer' WHERE u.id=? GROUP BY u.id,u.status FOR UPDATE");
+            $q->execute([(int)$id]); $target = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$target || (int)$target['staff_roles'] > 0 || !in_array($target['status'], ['active','suspended'], true)) throw new DomainException('Only active or suspended customer accounts can be changed here.');
+            if ($target['status'] === $status) { $this->db->commit(); $this->redirect('/admin?tab=users'); }
+            $u = $this->db->prepare('UPDATE users SET status=? WHERE id=?');
+            $u->execute([$status,(int)$id]);
+            if ($status === 'suspended') {
+                $revoke = $this->db->prepare('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL');
+                $revoke->execute([(int)$id]);
+            }
+            $this->audit('user.status.'.$status, 'user', (string)$id, ['previous_status'=>$target['status']]);
+            $this->db->commit();
+            $this->redirect('/admin?tab=users');
+        } catch (\DomainException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            $this->show($e->getMessage(), 'users');
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Veltron admin user status update failed: '.$e->getMessage());
+            http_response_code(503); $this->show('Account status could not be updated.'); return true;
+        }
+    }
+
+    private function ticketMessage(bool $internal): bool
+    {
+        $permission = $internal ? 'support.internal_note' : 'support.reply';
+        if (!$this->can($permission)) return $this->forbidden();
+        $ticketId = filter_var($_POST['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+        $message = trim((string)($_POST['message'] ?? ''));
+        if (!$ticketId || $message === '' || strlen($message) > 10000) { $this->show('Enter a valid ticket message.','support',(int)$ticketId); return true; }
+        try {
+            $this->db->beginTransaction();
+            $q = $this->db->prepare('SELECT id,status FROM support_tickets WHERE id=? FOR UPDATE');
+            $q->execute([(int)$ticketId]); $ticket = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$ticket || in_array($ticket['status'], ['resolved','closed'], true)) throw new DomainException('This ticket is closed to new messages.');
+            $m = $this->db->prepare('INSERT INTO support_messages (ticket_id,sender_user_id,message_text,is_internal) VALUES (?,?,?,?)');
+            $m->execute([(int)$ticketId,$this->actorId,$message,$internal ? 1 : 0]);
+            if (!$internal) $this->db->prepare("UPDATE support_tickets SET status='pending' WHERE id=?")->execute([(int)$ticketId]);
+            $this->audit($internal ? 'support.internal_note.added' : 'support.reply.sent', 'support_ticket', (string)$ticketId, []);
+            $this->db->commit();
+            $this->redirect('/admin?tab=support&ticket='.(int)$ticketId);
+        } catch (\DomainException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            $this->show($e->getMessage(),'support',(int)$ticketId); return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Veltron admin support message failed: '.$e->getMessage());
+            http_response_code(503); $this->show('The support message could not be saved.','support',(int)$ticketId); return true;
+        }
+    }
+
+    private function updateTicket(): bool
+    {
+        if (!$this->can('support.status.manage')) return $this->forbidden();
+        $id = filter_var($_POST['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+        $status = (string)($_POST['status'] ?? '');
+        $priority = (string)($_POST['priority'] ?? '');
+        if (!$id || !in_array($status,['open','pending','resolved','closed'],true) || !in_array($priority,['low','normal','high','urgent'],true)) {
+            $this->show('Choose a valid ticket status and priority.','support',(int)$id); return true;
+        }
+        $q = $this->db->prepare('UPDATE support_tickets SET status=?,priority=? WHERE id=?');
+        $q->execute([$status,$priority,(int)$id]);
+        if ($q->rowCount() > 0) $this->audit('support.ticket.updated','support_ticket',(string)$id,['status'=>$status,'priority'=>$priority]);
+        $this->redirect('/admin?tab=support&ticket='.(int)$id);
+    }
+
+    private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
+    {
+        $tab = $tab !== '' ? $tab : (string)($_GET['tab'] ?? 'overview');
+        if (!in_array($tab,['overview','users','support','audit'],true)) $tab='overview';
+        $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · OPERATIONS</span><h1>Administration</h1><p>Role-gated operational tools and staff workflows.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>';
+        if ($error !== '') $body .= '<p class="finance-error">'.$this->e($error).'</p>';
+        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').'</nav>';
+        if ($tab==='users' && $this->can('users.read')) $body .= $this->users();
+        elseif ($tab==='support' && $this->can('support.read')) $body .= $this->support($ticketId ?? (filter_input(INPUT_GET,'ticket',FILTER_VALIDATE_INT) ?: null));
+        elseif ($tab==='audit' && $this->can('audit.read')) $body .= $this->auditLog();
+        else $body .= $this->overview();
+        $this->render($body);
+    }
+
+    private function overview(): string
+    {
+        $stats=[];
+        foreach ([
+            'Users'=>"SELECT COUNT(*) FROM users",
+            'Active accounts'=>"SELECT COUNT(*) FROM users WHERE status='active'",
+            'Open support tickets'=>"SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','pending')",
+            'Unresolved high priority'=>"SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','pending') AND priority IN ('high','urgent')"
+        ] as $label=>$sql) {
+            try { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>'.number_format((int)$this->db->query($sql)->fetchColumn()).'</strong></div>'; }
+            catch (Throwable $e) { $stats[]='<div class="admin-stat"><span>'.$this->e($label).'</span><strong>—</strong></div>'; }
+        }
+        return '<section class="admin-stats">'.implode('',$stats).'</section><section class="finance-panel"><h2>Operations workspace</h2><p class="workspace-footnote">Use the tabs above to manage customer accounts, work the support queue and review administrative actions. Access is derived from database role permissions, not browser input.</p></section>';
+    }
+
+    private function users(): string
+    {
+        $search = trim((string)($_GET['q'] ?? ''));
+        $sql = "SELECT u.id,u.email,u.status,u.email_verified_at,u.created_at,COALESCE(p.display_name,'') AS display_name FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id";
+        $params=[];
+        if ($search !== '') { $sql .= ' WHERE u.email LIKE ? OR p.display_name LIKE ?'; $params=['%'.$search.'%','%'.$search.'%']; }
+        $sql .= ' ORDER BY u.created_at DESC LIMIT 100';
+        $q=$this->db->prepare($sql); $q->execute($params);
+        $rows='';
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $u) {
+            $action='';
+            if($this->can('users.status.manage') && !in_array($u['status'],['pending','closed'],true)) {
+                $next=$u['status']==='active'?'suspended':'active';
+                $action='<form method="post">'.Csrf::field().'<input type="hidden" name="action" value="user_status"><input type="hidden" name="user_id" value="'.(int)$u['id'].'"><input type="hidden" name="status" value="'.$next.'"><button class="workspace-signout" type="submit">'.($next==='suspended'?'Suspend':'Reactivate').'</button></form>';
+            }
+            $rows.='<tr><td>'.(int)$u['id'].'</td><td>'.$this->e($u['email']).'<small class="admin-subline">'.$this->e($u['display_name']).'</small></td><td>'.$this->e(ucfirst($u['status'])).'</td><td>'.($u['email_verified_at']?'Verified':'Unverified').'</td><td>'.$this->e(date('M j, Y',strtotime($u['created_at']))).'</td><td>'.$action.'</td></tr>';
+        }
+        if($rows==='')$rows='<tr><td colspan="6" class="workspace-empty">No matching accounts.</td></tr>';
+        return '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">ACCOUNT DIRECTORY</span><h2>Customer accounts</h2></div></div><form method="get" class="admin-search"><input type="hidden" name="tab" value="users"><input name="q" maxlength="120" value="'.$this->e($search).'" placeholder="Search email or display name"><button class="button" type="submit">Search</button></form><div class="workspace-table-wrap"><table><thead><tr><th>ID</th><th>ACCOUNT</th><th>STATUS</th><th>EMAIL</th><th>JOINED</th><th>ACTION</th></tr></thead><tbody>'.$rows.'</tbody></table></div><p class="workspace-footnote">Staff and privileged accounts are protected from customer suspension actions. Suspended users have active sessions revoked.</p></section>';
+    }
+
+    private function support(?int $selected): string
+    {
+        $q=$this->db->query("SELECT t.id,t.ticket_ref,t.subject,t.status,t.priority,t.updated_at,u.email FROM support_tickets t JOIN users u ON u.id=t.user_id ORDER BY FIELD(t.status,'open','pending','resolved','closed'),FIELD(t.priority,'urgent','high','normal','low'),t.updated_at DESC LIMIT 100");
+        $rows='';
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $t) $rows.='<tr><td><a href="/admin?tab=support&ticket='.(int)$t['id'].'">'.$this->e($t['ticket_ref']).'</a></td><td>'.$this->e($t['subject']).'<small class="admin-subline">'.$this->e($t['email']).'</small></td><td>'.$this->e(ucfirst($t['status'])).'</td><td>'.$this->e(ucfirst($t['priority'])).'</td><td>'.$this->e(date('M j, H:i',strtotime($t['updated_at']))).'</td></tr>';
+        if($rows==='')$rows='<tr><td colspan="5" class="workspace-empty">No support tickets found.</td></tr>';
+        $html='<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">CUSTOMER CARE</span><h2>Support queue</h2></div></div><div class="workspace-table-wrap"><table><thead><tr><th>REFERENCE</th><th>CUSTOMER / SUBJECT</th><th>STATUS</th><th>PRIORITY</th><th>UPDATED</th></tr></thead><tbody>'.$rows.'</tbody></table></div></section>';
+        if(!$selected)return $html;
+        $tq=$this->db->prepare('SELECT t.id,t.ticket_ref,t.subject,t.status,t.priority,u.email FROM support_tickets t JOIN users u ON u.id=t.user_id WHERE t.id=?');$tq->execute([$selected]);$ticket=$tq->fetch(PDO::FETCH_ASSOC);
+        if(!$ticket)return $html.'<p class="finance-error">Ticket not found.</p>';
+        $mq=$this->db->prepare('SELECT m.message_text,m.is_internal,m.created_at,COALESCE(u.email,\'Deleted account\') AS sender FROM support_messages m LEFT JOIN users u ON u.id=m.sender_user_id WHERE m.ticket_id=? ORDER BY m.created_at,m.id');$mq->execute([$selected]);
+        $thread='';
+        foreach($mq->fetchAll(PDO::FETCH_ASSOC) as $m) $thread.='<article class="support-message'.($m['is_internal']?' notification-unread':'').'"><p>'.$this->e($m['message_text']).'</p><small>'.$this->e($m['sender']).' · '.($m['is_internal']?'INTERNAL NOTE':'CUSTOMER / STAFF REPLY').' · '.$this->e(date('M j, Y H:i',strtotime($m['created_at']))).'</small></article>';
+        $forms='';
+        if($this->can('support.status.manage')) $forms.='<form method="post" class="admin-ticket-controls">'.Csrf::field().'<input type="hidden" name="action" value="ticket_update"><input type="hidden" name="ticket_id" value="'.$selected.'"><label>Status<select name="status">'.$this->options(['open','pending','resolved','closed'],$ticket['status']).'</select></label><label>Priority<select name="priority">'.$this->options(['low','normal','high','urgent'],$ticket['priority']).'</select></label><button class="button" type="submit">Update ticket</button></form>';
+        if($this->can('support.reply') && !in_array($ticket['status'],['resolved','closed'],true)) $forms.='<form method="post" class="finance-form">'.Csrf::field().'<input type="hidden" name="action" value="ticket_reply"><input type="hidden" name="ticket_id" value="'.$selected.'"><label class="finance-description">Reply to '.$this->e($ticket['email']).'<textarea name="message" maxlength="10000" rows="4" required></textarea></label><button class="button" type="submit">Send customer reply</button></form>';
+        if($this->can('support.internal_note') && !in_array($ticket['status'],['resolved','closed'],true)) $forms.='<form method="post" class="finance-form">'.Csrf::field().'<input type="hidden" name="action" value="ticket_internal"><input type="hidden" name="ticket_id" value="'.$selected.'"><label class="finance-description">Internal staff note<textarea name="message" maxlength="10000" rows="3" required></textarea></label><button class="workspace-signout" type="submit">Add internal note</button></form>';
+        return $html.'<section class="finance-panel"><span class="section-kicker">'.$this->e($ticket['ticket_ref']).' · '.$this->e($ticket['email']).'</span><h2>'.$this->e($ticket['subject']).'</h2>'.$thread.$forms.'</section>';
+    }
+
+    private function auditLog(): string
+    {
+        $q=$this->db->query('SELECT a.action,a.entity_type,a.entity_id,a.created_at,u.email FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id ORDER BY a.created_at DESC,a.id DESC LIMIT 100');
+        $rows='';
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $a) $rows.='<tr><td>'.$this->e($a['action']).'</td><td>'.$this->e((string)$a['entity_type']).' #'.$this->e((string)$a['entity_id']).'</td><td>'.$this->e((string)($a['email']??'System')).'</td><td>'.$this->e(date('M j, Y H:i',strtotime($a['created_at']))).'</td></tr>';
+        if($rows==='')$rows='<tr><td colspan="4" class="workspace-empty">No audit events recorded.</td></tr>';
+        return '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">SECURITY & GOVERNANCE</span><h2>Recent audit events</h2></div></div><div class="workspace-table-wrap"><table><thead><tr><th>ACTION</th><th>ENTITY</th><th>ACTOR</th><th>DATE</th></tr></thead><tbody>'.$rows.'</tbody></table></div></section>';
+    }
+
+    private function audit(string $action,string $type,string $id,array $metadata): void
+    {
+        $q=$this->db->prepare('INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES (?,?,?,?,?)');
+        $q->execute([$this->actorId,$action,$type,$id,json_encode($metadata,JSON_THROW_ON_ERROR)]);
+    }
+    private function options(array $values,string $selected): string
+    {
+        $html=''; foreach($values as $v)$html.='<option value="'.$v.'"'.($v===$selected?' selected':'').'>'.ucfirst($v).'</option>'; return $html;
+    }
+    private function can(string $permission): bool { return isset($this->permissions[$permission]); }
+    private function forbidden(): bool { http_response_code(403); $this->show('You do not have permission to perform that action.'); return true; }
+    private function e(string $v): string { return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
+    private function render(string $body): void
+    {
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration · Veltron Digital</title><link rel="stylesheet" href="/assets/css/app.css"></head><body class="workspace-body"><nav class="workspace-nav"><a class="brand" href="/"><span class="brand-mark">V<span>.</span></span><span class="brand-name">VELTRON<span>DIGITAL</span></span></a><a href="/dashboard">Dashboard</a></nav><main class="workspace-main">'.$body.'</main><footer class="workspace-footer">© '.gmdate('Y').' Veltron Digital</footer></body></html>';
+    }
+    private function redirect(string $path): never { header('Location: '.$path,true,303); exit; }
+}
