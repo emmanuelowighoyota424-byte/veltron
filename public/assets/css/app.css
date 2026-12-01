@@ -125,3 +125,21 @@ a.workspace-module:hover{transform:translateY(-3px);border-color:#b9cbef}
 .notification-action{margin-top:12px}
 .notification-action button{cursor:pointer}
 @media(max-width:520px){.notification-item{padding:16px}.notification-heading{align-items:flex-start}}
+
+
+/* Administration and operations console */
+.admin-tabs{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 20px}
+.admin-tabs a{display:inline-flex;padding:10px 15px;border:1px solid #dfe6f0;border-radius:10px;color:#31415e;text-decoration:none;font-size:12px;font-weight:700;background:#fff}
+.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
+.admin-stat{display:grid;gap:8px;padding:20px;border:1px solid #e6ebf3;border-radius:15px;background:#fff}
+.admin-stat span{font-size:11px;color:#748199}
+.admin-stat strong{font:800 25px Manrope,sans-serif;color:#172440}
+.admin-search{display:flex;gap:10px;margin:14px 0}
+.admin-search input{flex:1;min-width:0}
+.admin-subline{display:block;margin-top:4px;color:#8490a4;font-size:10px}
+.admin-ticket-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:15px 0}
+.admin-ticket-controls label{display:grid;gap:6px;font-size:11px;color:#68758c}
+.admin-ticket-controls select{min-width:130px}
+.notification-item .workspace-status{white-space:nowrap}
+@media(max-width:760px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.admin-stats{grid-template-columns:1fr 1fr}.admin-stat{padding:14px}.admin-search{flex-direction:column}}
