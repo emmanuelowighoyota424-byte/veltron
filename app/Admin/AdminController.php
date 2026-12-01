@@ -35,6 +35,7 @@ final class AdminController
             if ($action === 'ticket_internal') return $this->ticketMessage(true);
             if ($action === 'ticket_update') return $this->updateTicket();
             if ($action === 'staff_role') return $this->changeStaffRole();
+            if ($action === 'service_availability') return $this->changeServiceAvailability();
             $this->show('Choose a valid administration action.');
             return true;
         }
@@ -174,6 +175,90 @@ final class AdminController
         return '<section class="finance-panel"><span class="section-kicker">SUPER-ADMIN GOVERNANCE</span><h2>Assign staff access</h2><p class="workspace-footnote">Only active, email-verified accounts can receive support or administrator access. Super-administrator promotion is intentionally unavailable here and remains a trusted out-of-band operation.</p><form method="post" class="admin-ticket-controls">'.Csrf::field().'<input type="hidden" name="action" value="staff_role"><input type="hidden" name="operation" value="assign"><label>Account<select name="user_id" required>'.$userOptions.'</select></label><label>Staff role<select name="role_name" required><option value="support">Support</option><option value="admin">Administrator</option></select></label><button class="button" type="submit">Grant access</button></form></section><section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">CURRENT STAFF ACCESS</span><h2>Staff role assignments</h2></div></div><div class="workspace-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>'.$rows.'</tbody></table></div><p class="workspace-footnote">Role changes are written to the audit log. Permissions are recalculated from the database on each administration request.</p></section>';
     }
 
+    private function changeServiceAvailability(): bool
+    {
+        if (!$this->can('services.catalog.manage')) return $this->forbidden();
+        $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT);
+        $available = filter_var($_POST['available'] ?? null, FILTER_VALIDATE_INT);
+        if (!$serviceId || !in_array($available, [0, 1], true)) {
+            $this->show('Choose a valid service availability action.', 'services');
+            return true;
+        }
+        try {
+            $this->db->beginTransaction();
+            $lock = $this->db->prepare('SELECT id,provider,provider_service_id,enabled_by_plan,available FROM provider_services WHERE id=? FOR UPDATE');
+            $lock->execute([(int)$serviceId]);
+            $service = $lock->fetch(PDO::FETCH_ASSOC);
+            if (!$service) throw new \DomainException('The selected provider service was not found.');
+            if ($available === 1 && (int)$service['enabled_by_plan'] !== 1) {
+                throw new \DomainException('This service is not enabled by the provider plan and cannot be made available.');
+            }
+            if ((int)$service['available'] !== $available) {
+                $update = $this->db->prepare('UPDATE provider_services SET available=? WHERE id=?');
+                $update->execute([$available, (int)$serviceId]);
+                $this->audit(
+                    $available === 1 ? 'service.availability.enabled' : 'service.availability.disabled',
+                    'provider_service',
+                    (string)$serviceId,
+                    [
+                        'provider' => $service['provider'],
+                        'provider_service_id' => $service['provider_service_id'],
+                        'previous_available' => (int)$service['available'],
+                        'available' => $available,
+                    ]
+                );
+            }
+            $this->db->commit();
+            $this->redirect('/admin?tab=services');
+        } catch (\DomainException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            $this->show($e->getMessage(), 'services');
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Veltron service availability update failed: '.$e->getMessage());
+            http_response_code(503);
+            $this->show('Service availability could not be updated.', 'services');
+            return true;
+        }
+    }
+
+    private function servicesCatalog(): string
+    {
+        $q = $this->db->query('SELECT id,provider,provider_service_id,name,category,description,enabled_by_plan,available,synced_at FROM provider_services ORDER BY provider,name LIMIT 200');
+        $rows = '';
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $service) {
+            $entitled = (int)$service['enabled_by_plan'] === 1;
+            $available = (int)$service['available'] === 1;
+            $state = $entitled ? 'Enabled by provider plan' : 'Not enabled by provider plan';
+            $action = '<span class="workspace-footnote">Read only</span>';
+            if ($this->can('services.catalog.manage')) {
+                $next = $available ? 0 : 1;
+                $disabled = ($next === 1 && !$entitled) ? ' disabled' : '';
+                $label = $available ? 'Disable locally' : 'Make available';
+                $action = '<form method="post" class="admin-inline-form">'.Csrf::field()
+                    .'<input type="hidden" name="action" value="service_availability">'
+                    .'<input type="hidden" name="service_id" value="'.(int)$service['id'].'">'
+                    .'<input type="hidden" name="available" value="'.$next.'">'
+                    .'<button class="workspace-signout" type="submit"'.$disabled.'>'.$label.'</button></form>';
+            }
+            $description = trim((string)($service['description'] ?? ''));
+            $rows .= '<tr><td>'.$this->e($service['name'])
+                .'<small class="admin-subline">'.$this->e((string)($service['category'] ?? 'Uncategorised')).'</small></td>'
+                .'<td>'.$this->e($service['provider']).'<small class="admin-subline">ID: '.$this->e($service['provider_service_id']).'</small></td>'
+                .'<td>'.$this->e($state).'</td>'
+                .'<td>'.($available ? 'Available locally' : 'Unavailable locally').'</td>'
+                .'<td>'.$this->e($description).'</td>'
+                .'<td>'.$this->e(date('M j, Y H:i', strtotime($service['synced_at']))).'</td>'
+                .'<td>'.$action.'</td></tr>';
+        }
+        if ($rows === '') $rows = '<tr><td colspan="7" class="workspace-empty">No provider services have been synchronized yet.</td></tr>';
+        return '<section class="finance-panel"><span class="section-kicker">PROVIDER CATALOGUE</span><h2>Service availability</h2>'
+            .'<p class="workspace-footnote">Provider plan entitlement and Veltron local availability are separate controls. A service can only be made locally available when the provider plan enables it. This screen does not sync the provider, change provider entitlements, set prices or submit purchases.</p>'
+            .'<div class="workspace-table-wrap"><table><thead><tr><th>SERVICE</th><th>PROVIDER</th><th>PLAN ENTITLEMENT</th><th>VELTRON STATUS</th><th>DESCRIPTION</th><th>LAST SYNC</th><th>ACTION</th></tr></thead><tbody>'.$rows.'</tbody></table></div>'
+            .'<p class="workspace-footnote">Showing up to 200 locally stored catalogue entries. Raw provider JSON is intentionally not displayed.</p></section>';
+    }
+
     private function updateTicket(): bool
     {
         if (!$this->can('support.status.manage')) return $this->forbidden();
@@ -209,15 +294,16 @@ final class AdminController
     private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
     {
         $tab = $tab !== '' ? $tab : (string)($_GET['tab'] ?? 'overview');
-        if (!in_array($tab,['overview','users','support','audit','operations','staff'],true)) $tab='overview';
+        if (!in_array($tab,['overview','users','support','audit','operations','staff','services'],true)) $tab='overview';
         $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · OPERATIONS</span><h1>Administration</h1><p>Role-gated operational tools and staff workflows.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>';
         if ($error !== '') $body .= '<p class="finance-error">'.$this->e($error).'</p>';
-        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').($this->can('staff.roles.manage')?'<a href="/admin?tab=staff">Staff access</a>':'').'</nav>';
+        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').($this->can('staff.roles.manage')?'<a href="/admin?tab=staff">Staff access</a>':'').($this->can('services.catalog.manage')?'<a href="/admin?tab=services">Services</a>':'').'</nav>';
         if ($tab==='users' && $this->can('users.read')) $body .= $this->users();
         elseif ($tab==='support' && $this->can('support.read')) $body .= $this->support($ticketId ?? (filter_input(INPUT_GET,'ticket',FILTER_VALIDATE_INT) ?: null));
         elseif ($tab==='audit' && $this->can('audit.read')) $body .= $this->auditLog();
         elseif ($tab==='operations' && $this->can('operations.read')) $body .= $this->operations();
         elseif ($tab==='staff' && $this->can('staff.roles.manage')) $body .= $this->staffRoles();
+        elseif ($tab==='services' && $this->can('services.catalog.manage')) $body .= $this->servicesCatalog();
         else $body .= $this->overview();
         $this->render($body);
     }
