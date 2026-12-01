@@ -64,6 +64,8 @@ Set production values privately:
 
 Apply `database/schema.sql`, then migrations `002` through `010` in numeric order using the hosting database tool. Create and verify the first administrator, then run the CLI-only bootstrap command only if the hosting plan provides a safe PHP CLI/SSH facility. If it does not, do not expose the bootstrap script as a web endpoint; use a trusted database operator procedure after reviewing the schema and audit requirements.
 
+For the full private MySQL configuration, phpMyAdmin import sequence, `.env` protection check, and first-administrator safeguards, follow [the InfinityFree production database setup guide](INFINITYFREE_DATABASE_SETUP.md).
+
 ## Important hosting limitations
 
 - InfinityFree plans and account configurations can differ. Verify PHP version, extensions, outbound cURL access, mail support, cron availability, database limits, FTP mode and writable paths in the actual account.
