@@ -21,7 +21,7 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 6. **Finance & portfolio** — manual income/expense records are implemented with per-currency monthly summaries; manual asset buys/sells and holdings tracking are implemented; verified market pricing, performance and exports remain.
 7. **Market data & savings** — licensed market-data adapter, watchlists, source-timestamped tick stream, manual savings goals and self-reported progress are implemented; automated transfers, authorized mandates and reminders remain disabled.
 8. **Subscriptions/referrals/notifications** — native entitlement engine, verified referral events and preference-aware delivery.
-9. **Administration** — role/permission tables, CLI-only first-super-admin bootstrap, role-gated operations console, customer account status controls with session revocation, staff support queue/replies/internal notes, ticket status/priority management and audit history are implemented. Service/price management, advanced governance and testing remain.
+9. **Administration & operations** — role/permission tables, CLI-only first-super-admin bootstrap, role-gated operations console, customer account status controls with session revocation, staff support queue/replies/internal notes, ticket status/priority management and audit history are implemented. Migration 007 adds read-only monitoring for orders, ledger transaction metadata, webhook verification/processing state and provider API logs. Staff role assignment UI, service/price governance, payment reconciliation and financial mutation controls remain gated.
 10. **QA & deployment** — security tests, backups, monitoring, incident response, performance and production review.
 
 Customer support user-side ticket creation and replies are implemented; staff queue and role-gated administration remain pending. The user-side in-app notification inbox supports recent records, unread counts and owner-scoped read actions; event producers and email/Telegram delivery remain pending.
@@ -41,3 +41,8 @@ Customer support user-side ticket creation and replies are implemented; staff qu
 ### Administration setup
 
 Apply `database/migrations/006_admin_rbac.sql` after migrations 002-005. Create and email-verify the intended first administrator account through the normal registration flow, then run `php bin/bootstrap-super-admin.php admin@example.com` from the project root over a trusted server shell. The command succeeds only while no super administrator exists; it does not accept web requests. Staff roles and permissions are assigned directly by trusted database operators. The `/admin` console checks permissions on every request.
+
+
+## InfinityFree delivery
+
+The GitHub Actions workflow `.github/workflows/infinityfree.yml` runs PHP lint and focused security tests, packages a root-document-root build for InfinityFree, and optionally deploys to the configured `infinityfree-production` GitHub environment over explicit FTPS. Configure `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` and `FTP_SERVER_DIR` as environment secrets. The package excludes credentials and database migrations, places the PHP application behind Apache deny rules, and does not run migrations or provision hosting resources. See [INFINITYFREE_DEPLOYMENT.md](INFINITYFREE_DEPLOYMENT.md) for the full setup and live-host verification checklist.
