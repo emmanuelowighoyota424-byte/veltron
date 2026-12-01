@@ -59,6 +59,21 @@ if (in_array($path, ['/register','/login','/logout','/verify-email','/forgot-pas
     }
 }
 
+if ($path === '/support') {
+    try {
+        require_once dirname(__DIR__) . '/app/Database/Connection.php';
+        require_once dirname(__DIR__) . '/app/Security/Csrf.php';
+        require_once dirname(__DIR__) . '/app/Support/SupportController.php';
+        $support = new \\Veltron\\Support\\SupportController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $support->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    } catch (Throwable $exception) {
+        error_log('Veltron support module unavailable: ' . $exception->getMessage());
+        http_response_code(503);
+        echo 'Customer support is temporarily unavailable.';
+    }
+    exit;
+}
+
 if ($path === '/savings') {
     try {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
