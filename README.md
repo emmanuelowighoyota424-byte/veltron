@@ -32,7 +32,7 @@ This repository is being built in phases. The initial public brand experience, s
 2. Configure the database connection.
 3. Point the web server document root to `public/`.
 4. Ensure `storage/` is writable by the PHP process and is outside the public document root.
-5. Apply `database/schema.sql` to a new database, then apply migrations `002`, `003`, `004` and `005` in order.
+5. Apply `database/schema.sql` to a new database, then apply migrations `002`, `003`, `004`, `005` and `006` in order.
 6. Configure `APP_URL`, a PHP `mail()` transport and `MAIL_FROM_ADDRESS` for verification/reset emails.
 7. Point the web server to `public/` and visit over HTTPS (localhost is suitable only for development).
 
@@ -79,7 +79,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Authenticated in-app notification inbox with unread counts and ownership-scoped read actions (event producers and external delivery pending)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
-- [ ] Admin console, analytics and remaining modules
+- [x] Role-gated administration console, customer account controls, staff support queue and audit history (requires migration 006 and one-time CLI super-admin bootstrap)\n- [ ] Advanced admin governance, analytics and remaining modules
 
 Run the focused TOTP helper checks with `php tests/TotpServiceTest.php` after cloning. The auth milestone has not yet had end-to-end browser, database-concurrency or security testing.
 
