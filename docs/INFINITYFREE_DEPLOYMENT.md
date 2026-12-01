@@ -33,25 +33,36 @@ Protect the `main` branch and require the build job to pass before merging. Rest
 1. Create the InfinityFree hosting account and add the domain/subdomain.
 2. Confirm the hosting account offers a PHP version compatible with the project and the required extensions: PDO MySQL, cURL, OpenSSL, JSON and mbstring.
 3. Create a MySQL database using the hosting control panel. Record its host, database name, username and password privately.
-4. Configure the four environment secrets above.
-5. Run **Actions → InfinityFree build and deploy → Run workflow** on `main`.
+4. Configure the four environment secrets above if using automatic deployment.
+5. Run **Actions → InfinityFree build and deploy → Run workflow** on `main`, or download the `veltron-infinityfree` artifact from a successful build run for manual upload.
 6. Check the build and deploy job logs. A missing FTP secret causes a deliberate deploy skip; it does not mean the site was uploaded.
-7. Confirm the site loads over HTTPS and that direct requests to `/app/`, `/.env` and `/database/` are denied.
+7. For manual upload, extract the artifact and upload its *contents* directly into the website's `htdocs` folder. Do not upload the repository ZIP, the `dist` folder, or a nested `infinityfree` folder.
+8. In `htdocs`, confirm `index.php` and `.htaccess` are at the top level, with `app/` and `assets/` beside them. Back up the InfinityFree placeholder page, then rename or remove its default index file only after confirming `index.php` is present.
+9. Confirm the site loads over HTTPS and that direct requests to `/app/`, `/.env` and `/database/` are denied.
+
+### Manual upload when using File Manager
+
+- Push the latest project changes to `main` so GitHub Actions builds the package.
+- Open the repository's **Actions** tab and select the latest successful **InfinityFree build and deploy** run.
+- Download the `veltron-infinityfree` artifact and extract it on your device.
+- Open the domain's actual `htdocs` directory in InfinityFree File Manager.
+- Upload all files and folders *inside* the extracted artifact. Ensure hidden files are included so `.htaccess` is uploaded. If the File Manager cannot upload hidden files, use an FTP client that can show and transfer hidden files.
+- Do not upload `.env` from your development computer or any database dump into the public website folder.
 
 ## Configure the application
 
-The workflow intentionally does not upload `.env`, database files, or secrets. The application currently loads `.env` from the application root. If the hosting plan does not provide a private environment-variable facility and the only writable location is `htdocs`, a root `.env` may be used only if the generated Apache denial rule is present and verified with a live HTTP request. Prefer hosting-provided environment variables or a configuration file stored outside the document root where the plan permits it.
+The workflow intentionally does not upload `.env`, database files, or secrets. In the generated InfinityFree package, the front controller loads `.env` from the `htdocs` root. Prefer hosting-provided environment variables or a configuration file stored outside the document root where the plan permits it. If the hosting plan leaves `htdocs` as the only practical configuration location, a root `.env` is a last resort: create it privately, ensure the package `.htaccess` denial rule is active, and verify with a live HTTP request that `/.env` is denied before entering production credentials. Never upload a development `.env`.
 
 Set production values privately:
 
 - `APP_ENV=production`
 - `APP_DEBUG=false`
 - A long random `APP_KEY`
-- `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`
+- `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (these are the exact names read by `app/Database/Connection.php`)
 - `APP_URL` using the final HTTPS origin
 - `MAIL_FROM_ADDRESS` and the supported mail configuration
 
-Apply `database/schema.sql`, then migrations `002` through `007` in numeric order using the hosting database tool. Create and verify the first administrator, then run the CLI-only bootstrap command only if the hosting plan provides a safe PHP CLI/SSH facility. If it does not, do not expose the bootstrap script as a web endpoint; use a trusted database operator procedure after reviewing the schema and audit requirements.
+Apply `database/schema.sql`, then migrations `002` through `010` in numeric order using the hosting database tool. Create and verify the first administrator, then run the CLI-only bootstrap command only if the hosting plan provides a safe PHP CLI/SSH facility. If it does not, do not expose the bootstrap script as a web endpoint; use a trusted database operator procedure after reviewing the schema and audit requirements.
 
 ## Important hosting limitations
 
@@ -64,10 +75,20 @@ Apply `database/schema.sql`, then migrations `002` through `007` in numeric orde
 
 ## Manual package build
 
-From the repository root:
+From the repository root on a computer with Bash:
 
 ```bash
 bash scripts/build-infinityfree.sh
 ```
 
-The output is `dist/infinityfree/`. Upload the *contents* of that directory to the configured website directory, not the containing `dist` folder.
+The output is `dist/infinityfree/`. Upload the *contents* of that directory to the configured website directory, not the containing `dist` folder. If you are using only a phone or File Manager and cannot run Bash, use the GitHub Actions artifact procedure above instead of uploading the repository's Code → Download ZIP archive.
+
+## If the InfinityFree default page still appears
+
+- Confirm the browser URL belongs to the same domain/subdomain whose `htdocs` folder you edited. Add-on domains can have a different document root.
+- Confirm `htdocs/index.php` exists and is not inside `htdocs/veltron/`, `htdocs/dist/`, or `htdocs/infinityfree/`.
+- Confirm the uploaded `index.php` is the built package version: its application includes should resolve from `__DIR__ . '/app/...'`, not `dirname(__DIR__) . '/app/...'`.
+- Confirm the hidden `.htaccess` file was uploaded. It sets `DirectoryIndex index.php` and routes non-file paths to the front controller.
+- Back up and rename the hosting placeholder `index.html`, `index2.html` or similar default index file if it takes precedence on that account. Do not delete files blindly.
+- Test the exact homepage in a private/incognito browser window or after clearing the browser cache.
+- If the placeholder remains, share a screenshot of the `htdocs` file listing (hide account identifiers) and the exact public URL. Do not share FTP or database credentials.
