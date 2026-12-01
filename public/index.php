@@ -79,7 +79,7 @@ if ($path === '/support') {
         require_once dirname(__DIR__) . '/app/Database/Connection.php';
         require_once dirname(__DIR__) . '/app/Security/Csrf.php';
         require_once dirname(__DIR__) . '/app/Support/SupportController.php';
-        $support = new \\Veltron\\Support\\SupportController(\\Veltron\\Database\\Connection::fromEnvironment());
+        $support = new \Veltron\Support\SupportController(\Veltron\Database\Connection::fromEnvironment());
         $support->handle($_SERVER['REQUEST_METHOD'] ?? 'GET');
     } catch (Throwable $exception) {
         error_log('Veltron support module unavailable: ' . $exception->getMessage());
