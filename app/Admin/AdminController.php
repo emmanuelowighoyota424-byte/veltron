@@ -294,16 +294,17 @@ final class AdminController
     private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
     {
         $tab = $tab !== '' ? $tab : (string)($_GET['tab'] ?? 'overview');
-        if (!in_array($tab,['overview','users','support','audit','operations','staff','services'],true)) $tab='overview';
+        if (!in_array($tab,['overview','users','support','audit','operations','staff','services','reconciliation'],true)) $tab='overview';
         $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · OPERATIONS</span><h1>Administration</h1><p>Role-gated operational tools and staff workflows.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>';
         if ($error !== '') $body .= '<p class="finance-error">'.$this->e($error).'</p>';
-        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').($this->can('staff.roles.manage')?'<a href="/admin?tab=staff">Staff access</a>':'').($this->can('services.catalog.manage')?'<a href="/admin?tab=services">Services</a>':'').'</nav>';
+        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').($this->can('staff.roles.manage')?'<a href="/admin?tab=staff">Staff access</a>':'').($this->can('services.catalog.manage')?'<a href="/admin?tab=services">Services</a>':'').($this->can('payments.reconciliation.read')?'<a href="/admin?tab=reconciliation">Reconciliation</a>':'').'</nav>';
         if ($tab==='users' && $this->can('users.read')) $body .= $this->users();
         elseif ($tab==='support' && $this->can('support.read')) $body .= $this->support($ticketId ?? (filter_input(INPUT_GET,'ticket',FILTER_VALIDATE_INT) ?: null));
         elseif ($tab==='audit' && $this->can('audit.read')) $body .= $this->auditLog();
         elseif ($tab==='operations' && $this->can('operations.read')) $body .= $this->operations();
         elseif ($tab==='staff' && $this->can('staff.roles.manage')) $body .= $this->staffRoles();
         elseif ($tab==='services' && $this->can('services.catalog.manage')) $body .= $this->servicesCatalog();
+        elseif ($tab==='reconciliation' && $this->can('payments.reconciliation.read')) $body .= $this->reconciliation();
         else $body .= $this->overview();
         $this->render($body);
     }
@@ -416,6 +417,72 @@ final class AdminController
             } catch (Throwable $exception) {
                 error_log('Veltron operations read failed for '.$title.': '.$exception->getMessage());
                 $html .= '<section class="finance-panel"><h2>'.$this->e($title).'</h2><p class="workspace-empty">This data source is not available. Confirm that the initial schema is applied.</p></section>';
+            }
+        }
+        return $html;
+    }
+
+    private function reconciliation(): string
+    {
+        $checks = [
+            'Pending orders older than 15 minutes' => [
+                "SELECT reference,provider,status,currency,amount_minor,created_at FROM orders WHERE status='pending' AND created_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE ORDER BY created_at ASC LIMIT 100",
+                ['REFERENCE','PROVIDER','STATUS','AMOUNT','CREATED'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['provider']).'</td><td>'.$e($r['status']).'</td><td>'.$e($r['currency']).' '.number_format((int)$r['amount_minor']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
+                },
+            ],
+            'Processing orders older than 30 minutes' => [
+                "SELECT reference,provider,status,currency,amount_minor,created_at FROM orders WHERE status='processing' AND updated_at < UTC_TIMESTAMP() - INTERVAL 30 MINUTE ORDER BY updated_at ASC LIMIT 100",
+                ['REFERENCE','PROVIDER','STATUS','AMOUNT','LAST UPDATED'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['provider']).'</td><td>'.$e($r['status']).'</td><td>'.$e($r['currency']).' '.number_format((int)$r['amount_minor']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
+                },
+            ],
+            'Unverified or invalid webhook signatures' => [
+                "SELECT provider,event_id,event_type,received_at FROM webhook_events WHERE signature_valid=0 ORDER BY received_at ASC LIMIT 100",
+                ['PROVIDER','EVENT ID','EVENT TYPE','RECEIVED'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['provider']).'</td><td>'.$e($r['event_id']).'</td><td>'.$e($r['event_type']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['received_at']))).'</td></tr>';
+                },
+            ],
+            'Verified webhooks not processed after 5 minutes' => [
+                "SELECT provider,event_id,event_type,received_at FROM webhook_events WHERE signature_valid=1 AND processed_at IS NULL AND received_at < UTC_TIMESTAMP() - INTERVAL 5 MINUTE ORDER BY received_at ASC LIMIT 100",
+                ['PROVIDER','EVENT ID','EVENT TYPE','RECEIVED'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['provider']).'</td><td>'.$e($r['event_id']).'</td><td>'.$e($r['event_type']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['received_at']))).'</td></tr>';
+                },
+            ],
+            'Pending ledger transactions older than 15 minutes' => [
+                "SELECT reference,transaction_type,status,created_at FROM ledger_transactions WHERE status='pending' AND created_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE ORDER BY created_at ASC LIMIT 100",
+                ['REFERENCE','TYPE','STATUS','CREATED'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['transaction_type']).'</td><td>'.$e($r['status']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
+                },
+            ],
+            'Posted ledger transactions with unbalanced currency entries' => [
+                "SELECT lt.reference,lt.transaction_type,le.currency,COUNT(*) AS entry_count,SUM(CASE WHEN le.side='debit' THEN le.amount_minor ELSE 0 END) AS debits,SUM(CASE WHEN le.side='credit' THEN le.amount_minor ELSE 0 END) AS credits FROM ledger_transactions lt JOIN ledger_entries le ON le.transaction_id=lt.id WHERE lt.status='posted' GROUP BY lt.id,lt.reference,lt.transaction_type,le.currency HAVING debits<>credits OR entry_count<2 ORDER BY lt.id DESC LIMIT 100",
+                ['REFERENCE','TYPE','CURRENCY','ENTRIES','DEBITS (MINOR)','CREDITS (MINOR)'],
+                static function(array $r, callable $e): string {
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['transaction_type']).'</td><td>'.$e($r['currency']).'</td><td>'.$e((string)$r['entry_count']).'</td><td>'.$e((string)$r['debits']).'</td><td>'.$e((string)$r['credits']).'</td></tr>';
+                },
+            ],
+        ];
+
+        $html = '<section class="finance-panel"><span class="section-kicker">RECONCILIATION REVIEW · READ ONLY</span><h2>Items requiring investigation</h2><p class="workspace-footnote">These are age- and integrity-based review queues, not proof of a payment mismatch. Order records are not yet linked to ledger transactions by a verified order-to-ledger foreign key, and webhook events are not automatically matched to orders. Confirm each item against the payment provider and source records before taking action. This page cannot retry, refund, post, reverse, edit or mark records as reconciled.</p></section>';
+        foreach ($checks as $title => [$sql,$headings,$render]) {
+            try {
+                $rows = '';
+                foreach ($this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $record) {
+                    $rows .= $render($record, fn($value): string => $this->e((string)$value));
+                }
+                if ($rows === '') $rows = '<tr><td colspan="'.count($headings).'" class="workspace-empty">No items currently match this review rule.</td></tr>';
+                $ths = '';
+                foreach ($headings as $heading) $ths .= '<th>'.$this->e($heading).'</th>';
+                $html .= '<section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">MAXIMUM 100 ITEMS</span><h2>'.$this->e($title).'</h2></div></div><div class="workspace-table-wrap"><table><thead><tr>'.$ths.'</tr></thead><tbody>'.$rows.'</tbody></table></div></section>';
+            } catch (Throwable $exception) {
+                error_log('Veltron reconciliation review failed for '.$title.': '.$exception->getMessage());
+                $html .= '<section class="finance-panel"><h2>'.$this->e($title).'</h2><p class="workspace-empty">This review source is unavailable. Confirm that the initial schema and required migrations are applied.</p></section>';
             }
         }
         return $html;
