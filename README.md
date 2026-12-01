@@ -32,7 +32,7 @@ This repository is being built in phases. The initial public brand experience, s
 2. Configure the database connection.
 3. Point the web server document root to `public/`.
 4. Ensure `storage/` is writable by the PHP process and is outside the public document root.
-5. Apply `database/schema.sql` to a new database, then apply migrations `002` through `008` in numeric order.
+5. Apply `database/schema.sql` to a new database, then apply migrations `002` through `009` in numeric order.
 6. Configure `APP_URL`, a PHP `mail()` transport and `MAIL_FROM_ADDRESS` for verification/reset emails.
 7. Point the web server to `public/` and visit over HTTPS (localhost is suitable only for development).
 
@@ -82,8 +82,10 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Role-gated administration console, customer account controls, staff support queue and audit history (requires migration 006 and one-time CLI super-admin bootstrap)
 - [x] Read-only admin operations monitor for orders, ledger transactions, webhook metadata and provider API logs (requires migration 007; no financial mutations)
 - [x] Super-admin-only staff role assignment and revocation for support/admin roles, with audit logging and protected super-admin accounts (requires migration 008)
+- [x] Role-gated provider catalogue review and audited local availability controls, enforcing provider-plan entitlement (requires migration 009)
+- [ ] Local service selling-price governance; currency/minor-unit and margin policy must be defined before implementation
 - [x] GitHub Actions PHP quality/build workflow and InfinityFree `htdocs` deployment package with FTPS deployment gate
-- [ ] Service/price governance, payment reconciliation and advanced analytics
+- [ ] Local selling-price governance, payment reconciliation and advanced analytics
 
 Run the focused TOTP helper checks with `php tests/TotpServiceTest.php` after cloning. The auth milestone has not yet had end-to-end browser, database-concurrency or security testing.
 
