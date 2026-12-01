@@ -13,32 +13,14 @@ This guide configures the existing Veltron PHP application to use the MySQL data
 
 Create a private `.env` file in the application root used by the deployed package (for the current InfinityFree package, this is the website's `htdocs` directory).
 
-Start with this template and replace the placeholders privately:
+Use the account-specific repository template at [`.env.infinityfree.example`](../.env.infinityfree.example). It already contains the connection values shown in the InfinityFree control-panel screenshot:
 
-```ini
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://YOUR_VELTRON_HTTPS_DOMAIN
-APP_KEY=REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_BYTES
+- Host: `sql303.infinityfree.com`
+- Port: `3306`
+- Database: `if0_43578519_veltron`
+- Username: `if0_43578519`
 
-DB_CONNECTION=mysql
-DB_HOST=YOUR_INFINITYFREE_MYSQL_HOSTNAME
-DB_PORT=3306
-DB_DATABASE=YOUR_INFINITYFREE_DATABASE_NAME
-DB_USERNAME=YOUR_INFINITYFREE_MYSQL_USERNAME
-DB_PASSWORD=YOUR_PRIVATE_MYSQL_PASSWORD
-
-SESSION_SECURE_COOKIE=true
-SESSION_SAME_SITE=Lax
-
-MAIL_TRANSPORT=native
-MAIL_FROM_ADDRESS=no-reply@YOUR_VELTRON_DOMAIN
-MAIL_FROM_NAME="Veltron Digital"
-TUDOWEBS_BASE_URL=https://tudowebs.com/api/v1
-TUDOWEBS_API_KEY=
-```
-
-Use the exact hostname, database name, and username shown in **InfinityFree Control Panel → MySQL Databases**. The MySQL port shown by the panel is normally `3306`; use the value displayed by your account. Enter the database password directly in the private hosting file manager and never paste it into chat or commit it.
+Open that template in GitHub, copy its contents into a new file named exactly `.env` in the deployed `htdocs` directory, then replace only the `APP_KEY` and `DB_PASSWORD` placeholders privately. Never rename the tracked example itself to `.env` inside the repository, and never commit the completed file.
 
 Generate a unique, unpredictable `APP_KEY` with at least 32 random bytes. Do not reuse the example value or a key from another application. Keep a secure private backup of the key: changing it later may invalidate encrypted application data or sessions if those features use it.
 
