@@ -182,10 +182,27 @@ final class AdminController
         if (!$id || !in_array($status,['open','pending','resolved','closed'],true) || !in_array($priority,['low','normal','high','urgent'],true)) {
             $this->show('Choose a valid ticket status and priority.','support',(int)$id); return true;
         }
-        $q = $this->db->prepare('UPDATE support_tickets SET status=?,priority=? WHERE id=?');
-        $q->execute([$status,$priority,(int)$id]);
-        if ($q->rowCount() > 0) $this->audit('support.ticket.updated','support_ticket',(string)$id,['status'=>$status,'priority'=>$priority]);
-        $this->redirect('/admin?tab=support&ticket='.(int)$id);
+        try {
+            $this->db->beginTransaction();
+            $lock = $this->db->prepare('SELECT id,status,priority FROM support_tickets WHERE id=? FOR UPDATE');
+            $lock->execute([(int)$id]);
+            $ticket = $lock->fetch(PDO::FETCH_ASSOC);
+            if (!$ticket) throw new \\DomainException('The selected ticket could not be found.');
+            if ($ticket['status'] !== $status || $ticket['priority'] !== $priority) {
+                $q = $this->db->prepare('UPDATE support_tickets SET status=?,priority=? WHERE id=?');
+                $q->execute([$status,$priority,(int)$id]);
+                $this->audit('support.ticket.updated','support_ticket',(string)$id,['previous_status'=>$ticket['status'],'status'=>$status,'previous_priority'=>$ticket['priority'],'priority'=>$priority]);
+            }
+            $this->db->commit();
+            $this->redirect('/admin?tab=support&ticket='.(int)$id);
+        } catch (\\DomainException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            $this->show($e->getMessage(),'support',(int)$id); return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Veltron admin ticket update failed: '.$e->getMessage());
+            http_response_code(503); $this->show('Ticket status could not be updated.','support',(int)$id); return true;
+        }
     }
 
     private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
