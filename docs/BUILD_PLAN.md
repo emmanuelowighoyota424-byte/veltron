@@ -24,7 +24,7 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 9. **Administration** — least-privilege roles, audit trails, service/price management and operational dashboards.
 10. **QA & deployment** — security tests, backups, monitoring, incident response, performance and production review.
 
-Customer support user-side ticket creation and replies are implemented; staff queue, role-gated administration and notifications remain pending.
+Customer support user-side ticket creation and replies are implemented; staff queue and role-gated administration remain pending. The user-side in-app notification inbox supports recent records, unread counts and owner-scoped read actions; event producers and email/Telegram delivery remain pending.
 
 ## Non-negotiable invariants
 - Never trust a browser-supplied amount, balance, role, price or order status.
