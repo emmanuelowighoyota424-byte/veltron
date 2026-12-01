@@ -200,7 +200,7 @@ final class AdminController
                 'sql' => "SELECT o.id,o.reference,o.provider,o.status,o.currency,o.amount_minor,o.created_at,u.email FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC,o.id DESC LIMIT 50",
                 'headers' => ['REFERENCE','CUSTOMER','PROVIDER','STATUS','AMOUNT (MINOR)','CREATED'],
                 'render' => static function(array $r, callable $e): string {
-                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['email']).'</td><td>'.$e($r['provider']).'</td><td>'.$e($r['status']).'</td><td>'.$e($r['currency']).' '.number_format(((int)$r['amount_minor'])/100,2).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
+                    return '<tr><td>'.$e($r['reference']).'</td><td>'.$e($r['email']).'</td><td>'.$e($r['provider']).'</td><td>'.$e($r['status']).'</td><td>'.$e($r['currency']).' '.number_format((int)$r['amount_minor']).'</td><td>'.$e(date('M j, Y H:i',strtotime($r['created_at']))).'</td></tr>';
                 },
             ],
             'Ledger transactions' => [
