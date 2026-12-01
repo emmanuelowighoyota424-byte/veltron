@@ -34,6 +34,7 @@ final class AdminController
             if ($action === 'ticket_reply') return $this->ticketMessage(false);
             if ($action === 'ticket_internal') return $this->ticketMessage(true);
             if ($action === 'ticket_update') return $this->updateTicket();
+            if ($action === 'staff_role') return $this->changeStaffRole();
             $this->show('Choose a valid administration action.');
             return true;
         }
@@ -103,6 +104,75 @@ final class AdminController
         }
     }
 
+    private function changeStaffRole(): bool
+    {
+        if (!$this->can('staff.roles.manage')) return $this->forbidden();
+        $userId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT);
+        $roleName = (string)($_POST['role_name'] ?? '');
+        $operation = (string)($_POST['operation'] ?? '');
+        if (!$userId || $userId === $this->actorId || !in_array($roleName, ['support','admin'], true) || !in_array($operation, ['assign','revoke'], true)) {
+            $this->show('Choose a valid staff account, role and action.','staff'); return true;
+        }
+        try {
+            $this->db->beginTransaction();
+            $user = $this->db->prepare('SELECT id,status,email_verified_at FROM users WHERE id=? FOR UPDATE');
+            $user->execute([(int)$userId]);
+            $target = $user->fetch(PDO::FETCH_ASSOC);
+            if (!$target || $target['status'] !== 'active' || !$target['email_verified_at']) {
+                throw new \DomainException('Staff roles can only be assigned to active, email-verified accounts.');
+            }
+            $super = $this->db->prepare("SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.name='super_admin'");
+            $super->execute([(int)$userId]);
+            if ((int)$super->fetchColumn() > 0) {
+                throw new \DomainException('Super-administrator access is protected from this screen.');
+            }
+            $role = $this->db->prepare('SELECT id FROM roles WHERE name=? LIMIT 1');
+            $role->execute([$roleName]);
+            $roleId = $role->fetchColumn();
+            if (!$roleId) throw new \DomainException('The requested staff role is not configured.');
+            if ($operation === 'assign') {
+                $change = $this->db->prepare('INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (?,?)');
+                $change->execute([(int)$userId,(int)$roleId]);
+            } else {
+                $change = $this->db->prepare('DELETE FROM user_roles WHERE user_id=? AND role_id=?');
+                $change->execute([(int)$userId,(int)$roleId]);
+            }
+            if ($change->rowCount() > 0) {
+                $this->audit('staff.role.'.$operation,'user',(string)$userId,['role'=>$roleName]);
+            }
+            $this->db->commit();
+            $this->redirect('/admin?tab=staff');
+        } catch (\DomainException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            $this->show($e->getMessage(),'staff'); return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Veltron staff role governance failed: '.$e->getMessage());
+            http_response_code(503); $this->show('Staff access could not be updated.','staff'); return true;
+        }
+    }
+
+    private function staffRoles(): string
+    {
+        $staffQuery = $this->db->query("SELECT u.id,u.email,u.status,r.name AS role_name FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE r.name IN ('support','admin','super_admin') ORDER BY FIELD(r.name,'super_admin','admin','support'),u.email LIMIT 200");
+        $rows = '';
+        foreach ($staffQuery->fetchAll(PDO::FETCH_ASSOC) as $staff) {
+            $action = '';
+            if ($staff['role_name'] !== 'super_admin') {
+                $action = '<form method="post" class="admin-inline-form">'.Csrf::field().'<input type="hidden" name="action" value="staff_role"><input type="hidden" name="user_id" value="'.(int)$staff['id'].'"><input type="hidden" name="role_name" value="'.$this->e($staff['role_name']).'"><input type="hidden" name="operation" value="revoke"><button class="workspace-signout" type="submit">Revoke role</button></form>';
+            } else {
+                $action = '<span class="workspace-footnote">Protected</span>';
+            }
+            $rows .= '<tr><td>'.$this->e($staff['email']).'</td><td>'.$this->e(ucfirst($staff['role_name'])).'</td><td>'.$this->e(ucfirst($staff['status'])).'</td><td>'.$action.'</td></tr>';
+        }
+        if ($rows === '') $rows = '<tr><td colspan="4" class="workspace-empty">No staff roles have been assigned.</td></tr>';
+
+        $users = $this->db->query("SELECT u.id,u.email FROM users u WHERE u.status='active' AND u.email_verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name='super_admin') ORDER BY u.email LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+        $userOptions = '<option value="">Choose verified account</option>';
+        foreach ($users as $user) $userOptions .= '<option value="'.(int)$user['id'].'">'.$this->e($user['email']).'</option>';
+        return '<section class="finance-panel"><span class="section-kicker">SUPER-ADMIN GOVERNANCE</span><h2>Assign staff access</h2><p class="workspace-footnote">Only active, email-verified accounts can receive support or administrator access. Super-administrator promotion is intentionally unavailable here and remains a trusted out-of-band operation.</p><form method="post" class="admin-ticket-controls">'.Csrf::field().'<input type="hidden" name="action" value="staff_role"><input type="hidden" name="operation" value="assign"><label>Account<select name="user_id" required>'.$userOptions.'</select></label><label>Staff role<select name="role_name" required><option value="support">Support</option><option value="admin">Administrator</option></select></label><button class="button" type="submit">Grant access</button></form></section><section class="finance-panel"><div class="finance-panel-heading"><div><span class="section-kicker">CURRENT STAFF ACCESS</span><h2>Staff role assignments</h2></div></div><div class="workspace-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>'.$rows.'</tbody></table></div><p class="workspace-footnote">Role changes are written to the audit log. Permissions are recalculated from the database on each administration request.</p></section>';
+    }
+
     private function updateTicket(): bool
     {
         if (!$this->can('support.status.manage')) return $this->forbidden();
@@ -121,14 +191,15 @@ final class AdminController
     private function show(string $error = '', string $tab = '', ?int $ticketId = null): void
     {
         $tab = $tab !== '' ? $tab : (string)($_GET['tab'] ?? 'overview');
-        if (!in_array($tab,['overview','users','support','audit','operations'],true)) $tab='overview';
+        if (!in_array($tab,['overview','users','support','audit','operations','staff'],true)) $tab='overview';
         $body = '<div class="finance-header"><div><span class="section-kicker">VELTRON · OPERATIONS</span><h1>Administration</h1><p>Role-gated operational tools and staff workflows.</p></div><a class="finance-back" href="/dashboard">← Dashboard</a></div>';
         if ($error !== '') $body .= '<p class="finance-error">'.$this->e($error).'</p>';
-        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').'</nav>';
+        $body .= '<nav class="admin-tabs"><a href="/admin">Overview</a>'.($this->can('users.read')?'<a href="/admin?tab=users">Users</a>':'').($this->can('support.read')?'<a href="/admin?tab=support">Support queue</a>':'').($this->can('audit.read')?'<a href="/admin?tab=audit">Audit log</a>':'').($this->can('operations.read')?'<a href="/admin?tab=operations">Operations</a>':'').($this->can('staff.roles.manage')?'<a href="/admin?tab=staff">Staff access</a>':'').'</nav>';
         if ($tab==='users' && $this->can('users.read')) $body .= $this->users();
         elseif ($tab==='support' && $this->can('support.read')) $body .= $this->support($ticketId ?? (filter_input(INPUT_GET,'ticket',FILTER_VALIDATE_INT) ?: null));
         elseif ($tab==='audit' && $this->can('audit.read')) $body .= $this->auditLog();
         elseif ($tab==='operations' && $this->can('operations.read')) $body .= $this->operations();
+        elseif ($tab==='staff' && $this->can('staff.roles.manage')) $body .= $this->staffRoles();
         else $body .= $this->overview();
         $this->render($body);
     }
