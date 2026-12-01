@@ -37,6 +37,21 @@ Before entering production credentials:
 
 A successful denial response is only a check of direct HTTP access. It does not prove database connectivity.
 
+## Automated deployment of the private environment file
+
+The GitHub Actions deployment can create and upload `htdocs/.env` without putting it in the build artifact or repository. In the GitHub repository, open **Settings → Environments → infinityfree-production → Environment secrets** and add:
+
+| Secret | Value |
+| --- | --- |
+| `APP_KEY` | A private 64-character hexadecimal key (32 random bytes). |
+| `DB_PASSWORD` | The MySQL password from InfinityFree. |
+
+Keep the existing four FTP secrets configured as well. The deployment validates the two application secrets, creates the runtime `.env` only in the deployment job, and uploads it over explicit FTPS. The downloadable build artifact remains free of `.env` and production secrets. Do not put either value in repository variables, source files, or commit history.
+
+The workflow expects `APP_KEY` to contain exactly 64 hexadecimal characters. Use the generated key supplied for this deployment as the value of the `APP_KEY` environment secret. If the two new secrets are missing, deployment will stop at validation rather than silently publishing an incomplete production configuration.
+
+If you choose to manage `.env` manually in InfinityFree File Manager instead, do not add the automated `APP_KEY` and `DB_PASSWORD` secrets; create the file privately using the template and avoid relying on the automated workflow to maintain it.
+
 ## Import the database
 
 Open **InfinityFree Control Panel → MySQL Databases → phpMyAdmin** for the database you created. Select that database in phpMyAdmin before importing.
