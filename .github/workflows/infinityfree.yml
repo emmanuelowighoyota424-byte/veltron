@@ -1,0 +1,87 @@
+name: InfinityFree build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinityfree-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate and package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, curl, openssl, mbstring
+          coverage: none
+
+      - name: Lint PHP source
+        run: find app public bin tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run focused security tests
+        run: php tests/TotpServiceTest.php
+
+      - name: Build InfinityFree htdocs package
+        run: bash scripts/build-infinityfree.sh
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veltron-infinityfree
+          path: dist/infinityfree/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy to InfinityFree
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: infinityfree-production
+    steps:
+      - name: Download deployment artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: veltron-infinityfree
+          path: dist/infinityfree/
+
+      - name: Deploy over explicit FTPS
+        if: ${{ env.FTP_SERVER != '' && env.FTP_USERNAME != '' && env.FTP_PASSWORD != '' && env.FTP_SERVER_DIR != '' }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: dist/infinityfree/
+          dangerous-clean-slate: false
+          exclude: |
+            **/.env
+            **/storage/**
+            **/uploads/**
+            **/.well-known/**
+      
+      - name: Explain skipped deployment
+        if: ${{ env.FTP_SERVER == '' || env.FTP_USERNAME == '' || env.FTP_PASSWORD == '' || env.FTP_SERVER_DIR == '' }}
+        run: |
+          echo "::notice::Build succeeded, but FTP deployment was skipped. Configure FTP_SERVER, FTP_USERNAME, FTP_PASSWORD and FTP_SERVER_DIR in the infinityfree-production environment."
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
