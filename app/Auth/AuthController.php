@@ -47,6 +47,15 @@ final class AuthController
             }
             if ($orderRows === '') $orderRows = '<tr><td colspan="4" class="workspace-empty">Your orders will appear here when you place one.</td></tr>';
 
+            $adminModule = '';
+            try {
+                $adminCheck = $this->db->prepare("SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN users u ON u.id=ur.user_id WHERE ur.user_id=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND p.permission_key='admin.access' LIMIT 1");
+                $adminCheck->execute([(int)$_SESSION['user_id']]);
+                if ($adminCheck->fetchColumn()) $adminModule = '<a class="workspace-module" href="/admin"><span class="module-symbol module-blue">⚙</span><strong>Operations console</strong><small>Manage permitted account, support and audit workflows.</small><b>Open administration →</b></a>';
+            } catch (Throwable $exception) {
+                error_log('Veltron dashboard admin permission check unavailable: '.$exception->getMessage());
+            }
+
             $body = '<div class="workspace-shell"><header class="workspace-header"><div><span class="section-kicker">VELTRON WORKSPACE</span><h1>Welcome, '.$this->e($name).'.</h1><p>Here is your account overview.</p></div><form method="post" action="/logout">'.Csrf::field().'<button class="workspace-signout" type="submit">Sign out</button></form></header>
             <section class="workspace-summary"><div><span class="workspace-label">ACCOUNT</span><strong>'.$this->e((string)$user['email']).'</strong><small><i></i> Active and email verified</small></div><div><span class="workspace-label">ORDERS</span><strong>'.number_format($orderCount).'</strong><small>Orders placed through Veltron</small></div><div><span class="workspace-label">MEMBER SINCE</span><strong>'. $this->e(date('M Y', strtotime((string)$user['created_at']))).'</strong><small>Veltron account</small></div></section>
             <section class="workspace-section"><div class="workspace-section-heading"><div><span class="section-kicker">YOUR TOOLS</span><h2>One workspace. More possibilities.</h2></div></div><div class="workspace-modules">
@@ -55,7 +64,7 @@ final class AuthController
             <a class="workspace-module" href="/portfolio"><span class="module-symbol module-violet">⌁</span><strong>Portfolio tracker</strong><small>Record asset buys and sells, and review your calculated holdings.</small><b>Open portfolio →</b></a>
             <a class="workspace-module" href="/savings"><span class="module-symbol module-green">▦</span><strong>Savings goals</strong><small>Set targets, record contributions and follow your progress.</small><b>Open savings →</b></a>
             <a class="workspace-module" href="/notifications"><span class="module-symbol module-cyan">◉</span><strong>Notifications</strong><small>Review account updates and mark messages as read.</small><b>Open inbox →</b></a>
-            <a class="workspace-module" href="/support"><span class="module-symbol module-blue">?</span><strong>Customer support</strong><small>Open a request and keep replies organised in a ticket thread.</small><b>Visit support →</b></a>
+            <a class="workspace-module" href="/support"><span class="module-symbol module-blue">?</span><strong>Customer support</strong><small>Open a request and keep replies organised in a ticket thread.</small><b>Visit support →</b></a>\n            '.$adminModule.'
             </div></section>
             <section class="workspace-section workspace-orders"><div class="workspace-section-heading"><div><span class="section-kicker">ACTIVITY</span><h2>Recent orders</h2></div><span class="workspace-count">'.$orderCount.' total</span></div><div class="workspace-table-wrap"><table><thead><tr><th>REFERENCE</th><th>STATUS</th><th>AMOUNT</th><th>DATE</th></tr></thead><tbody>'.$orderRows.'</tbody></table></div></section>
             <p class="workspace-footnote">Veltron only displays balances, transactions and market information after their source integrations are configured and verified.</p></div>';
