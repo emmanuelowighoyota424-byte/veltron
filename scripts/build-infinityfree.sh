@@ -26,6 +26,8 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Explicitly send the bare domain homepage to the PHP front controller.
+  RewriteRule ^$ index.php [L]
   RewriteRule ^\.well-known/ - [L]
   RewriteRule ^(app|database|bin|docs|tests|scripts|storage|dist)(/|$) - [F,L,NC]
   RewriteRule (^|/)\. - [F,L]
