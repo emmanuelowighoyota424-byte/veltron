@@ -79,7 +79,8 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Authenticated in-app notification inbox with unread counts and ownership-scoped read actions (event producers and external delivery pending)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
-- [x] Role-gated administration console, customer account controls, staff support queue and audit history (requires migration 006 and one-time CLI super-admin bootstrap)\n- [ ] Advanced admin governance, analytics and remaining modules
+- [x] Role-gated administration console, customer account controls, staff support queue and audit history (requires migration 006 and one-time CLI super-admin bootstrap)
+- [ ] Advanced admin governance, analytics and remaining modules
 
 Run the focused TOTP helper checks with `php tests/TotpServiceTest.php` after cloning. The auth milestone has not yet had end-to-end browser, database-concurrency or security testing.
 
