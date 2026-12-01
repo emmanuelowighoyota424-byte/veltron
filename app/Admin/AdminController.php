@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace Veltron\\Admin;
+namespace Veltron\Admin;
 
 use PDO;
 use Throwable;
-use Veltron\\Security\\Csrf;
+use Veltron\Security\Csrf;
 
 final class AdminController
 {
