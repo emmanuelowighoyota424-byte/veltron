@@ -57,12 +57,68 @@ jobs:
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
       FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
       FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+      APP_KEY: ${{ secrets.APP_KEY }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
     steps:
       - name: Download deployment artifact
         uses: actions/download-artifact@v4
         with:
           name: veltron-infinityfree
           path: dist/infinityfree/
+
+      - name: Validate production application secrets
+        if: ${{ env.FTP_SERVER != '' && env.FTP_USERNAME != '' && env.FTP_PASSWORD != '' && env.FTP_SERVER_DIR != '' }}
+        shell: bash
+        run: |
+          if [[ ! "${APP_KEY}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::APP_KEY must be configured as a 64-character hexadecimal GitHub Environment secret."
+            exit 1
+          fi
+          if [[ -z "${DB_PASSWORD}" ]]; then
+            echo "::error::DB_PASSWORD must be configured as a GitHub Environment secret."
+            exit 1
+          fi
+
+      - name: Create private production environment file
+        if: ${{ env.FTP_SERVER != '' && env.FTP_USERNAME != '' && env.FTP_PASSWORD != '' && env.FTP_SERVER_DIR != '' }}
+        shell: bash
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def ini_quote(value: str) -> str:
+              return '"' + value.replace('\\\\', '\\\\\\\\').replace('"', '\\\"') + '"'
+
+          values = [
+              ("APP_ENV", "production"),
+              ("APP_DEBUG", "false"),
+              ("APP_URL", "https://veltrondigital.kesug.com"),
+              ("APP_KEY", os.environ["APP_KEY"]),
+              ("DB_CONNECTION", "mysql"),
+              ("DB_HOST", "sql303.infinityfree.com"),
+              ("DB_PORT", "3306"),
+              ("DB_DATABASE", "if0_43578519_veltron"),
+              ("DB_USERNAME", "if0_43578519"),
+              ("DB_PASSWORD", os.environ["DB_PASSWORD"]),
+              ("SESSION_SECURE_COOKIE", "true"),
+              ("SESSION_SAME_SITE", "Lax"),
+              ("MAIL_TRANSPORT", "native"),
+              ("MAIL_FROM_ADDRESS", "no-reply@veltrondigital.kesug.com"),
+              ("MAIL_FROM_NAME", "Veltron Digital"),
+              ("TUDOWEBS_BASE_URL", "https://tudowebs.com/api/v1"),
+          ]
+          target = Path("dist/infinityfree/.env")
+          target.write_text(
+              "\\n".join(f"{key}={ini_quote(value)}" for key, value in values) + "\\n",
+              encoding="utf-8",
+          )
+          target.chmod(0o600)
+          print("Created protected runtime environment file (values redacted).")
+          PY
 
       - name: Deploy over explicit FTPS
         if: ${{ env.FTP_SERVER != '' && env.FTP_USERNAME != '' && env.FTP_PASSWORD != '' && env.FTP_SERVER_DIR != '' }}
@@ -77,7 +133,6 @@ jobs:
           local-dir: dist/infinityfree/
           dangerous-clean-slate: false
           exclude: |
-            **/.env
             **/storage/**
             **/uploads/**
             **/.well-known/**
