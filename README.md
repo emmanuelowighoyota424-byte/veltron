@@ -76,6 +76,7 @@ The supplied two-page Globalgle Platform Overview & Service Architecture is mapp
 - [x] Manual investment portfolio buys/sells with oversell prevention and holdings tracking (no live prices or P/L claims)
 - [x] Savings goals with manually recorded progress entries and pause/resume (no money movement or automated savings)
 - [x] Authenticated customer support ticket creation, user-owned conversation threads and replies
+- [x] Authenticated in-app notification inbox with unread counts and ownership-scoped read actions (event producers and external delivery pending)
 - [ ] Marketplace orders and provider status reconciliation
 - [ ] Payment gateway adapters and financial reconciliation
 - [ ] Admin console, analytics and remaining modules
