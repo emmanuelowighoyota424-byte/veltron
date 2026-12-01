@@ -24,6 +24,8 @@ The supplied Globalgle PDF's Section 1 documents high-level product capabilities
 9. **Administration** — least-privilege roles, audit trails, service/price management and operational dashboards.
 10. **QA & deployment** — security tests, backups, monitoring, incident response, performance and production review.
 
+Customer support user-side ticket creation and replies are implemented; staff queue, role-gated administration and notifications remain pending.
+
 ## Non-negotiable invariants
 - Never trust a browser-supplied amount, balance, role, price or order status.
 - A provider order is not successful until the provider's documented success state is confirmed.
